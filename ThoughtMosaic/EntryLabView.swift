@@ -1,17 +1,18 @@
 import SwiftUI
+import AppIntents
 import UIKit
 
 enum EntryPlan: String, CaseIterable, Identifiable {
     case a1 = "A1", a2 = "A2", b = "B", c = "C"
     var id: String { rawValue }
     var title: String {
-        switch self { case .a1: return "截图后记录"; case .a2: return "拍照快捷组件"; case .b: return "三指上滑"; case .c: return "直接打开 App" }
+        switch self { case .a1: return "截图后记录"; case .a2: return "拍照快捷组件"; case .b: return "轻点背面两下"; case .c: return "直接打开 App" }
     }
     var explanation: String {
         switch self {
         case .a1: return "这里模拟 Figma 的截图浮窗。真实使用：截图 → 分享 → Thought Mosaic，可以带图写想法并保存。"
         case .a2: return "这里演示桌面组件。你也可以在 iPhone 主屏幕添加真实的 Thought Mosaic 拍照记录组件。"
-        case .b: return "三指在下面的灰色区域向上滑动，或点击模拟按钮。这个手势只在演示区域生效；跨 App 可改用轻点背面或操作按钮。"
+        case .b: return "设置一次后，在手机背面快速轻点两下，即可从桌面或其他 App 打开记录页。无需在屏幕上滑动。"
         case .c: return "点击下方 App 图标，进入一张空白记录。真实 App 冷启动也会直接进入记录，有草稿则恢复。"
         }
     }
@@ -35,7 +36,8 @@ struct EntryLabView: View {
                         ForEach(EntryPlan.allCases) { item in Text(item.rawValue).tag(item) }
                     }.pickerStyle(.segmented).accessibilityIdentifier("entryPlanPicker")
                     Text("方案 \(plan.rawValue) · \(plan.title)").font(.title3.bold())
-                    Text("原型场景 · 可交互演示").font(.caption).foregroundStyle(.secondary)
+                    Text(plan == .b ? "真机快捷入口 · 首次需要设置" : "原型场景 · 可交互演示")
+                        .font(.caption).foregroundStyle(.secondary)
                     Text(plan.explanation).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     scene.padding(16).frame(maxWidth: 390, alignment: .leading)
                         .background(.white, in: RoundedRectangle(cornerRadius: 20))
@@ -46,7 +48,9 @@ struct EntryLabView: View {
             .background(MosaicTheme.subtle)
             .navigationTitle("快捷唤醒体验").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } } }
-            .onChange(of: plan) { _, _ in screenshot = nil; cameraStep = false; opened = false }
+            .onChange(of: plan) { _, _ in
+                screenshot = nil; cameraStep = false; opened = false
+            }
             .alert("提示", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("知道了") { error = nil }
             } message: { Text(error ?? "") }
@@ -100,17 +104,13 @@ struct EntryLabView: View {
                 }
             }
         case .b:
-            VStack(alignment: .leading, spacing: 12) {
-                Text("正在使用手机").font(.headline)
-                VStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 16).fill(Color(white: 216 / 255)).frame(height: 170)
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 12).fill(Color(white: 225 / 255))
-                        RoundedRectangle(cornerRadius: 12).fill(Color(white: 204 / 255))
-                    }.frame(height: 85)
-                }.overlay(ThreeFingerSwipe { launch(MosaicNote(), .direct) }.accessibilityHidden(true))
-                Button("模拟三指上滑 ↑") { launch(MosaicNote(), .direct) }
-                    .buttonStyle(MosaicButtonStyle(primary: true)).accessibilityIdentifier("entryBSwipe")
+            VStack(alignment: .leading, spacing: 18) {
+                BackTapSetupInstructions()
+                Button("测试打开记录") { launch(MosaicNote(), .direct) }
+                    .buttonStyle(MosaicButtonStyle(primary: true))
+                    .accessibilityIdentifier("entryBOpen")
+                Text("此按钮只测试打开记录；轻点背面需要先完成上面的系统设置。")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         case .c:
             VStack(alignment: .leading, spacing: 18) {
@@ -162,22 +162,29 @@ private struct BrowsingPrototype: View {
     }
 }
 
-private struct ThreeFingerSwipe: UIViewRepresentable {
-    let action: () -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView(); view.backgroundColor = .clear
-        let gesture = UISwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swipe))
-        gesture.direction = .up; gesture.numberOfTouchesRequired = 3
-        gesture.delegate = context.coordinator
-        view.addGestureRecognizer(gesture)
-        return view
-    }
-    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.action = action }
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var action: () -> Void
-        init(action: @escaping () -> Void) { self.action = action }
-        @objc func swipe() { action() }
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+/// System Back Tap runs the same App Intent as the other real iOS entry points.
+/// Its assignment belongs to Settings; the app must not pretend it can enable it.
+struct BackTapSetupInstructions: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("轻点背面两下", systemImage: "iphone.rear.camera")
+                .font(.headline)
+            Text("1. 创建“记录灵感”快捷指令")
+                .font(.subheadline.bold())
+            Text("打开“快捷指令”并新建，搜索 Thought Mosaic，添加“记录灵感”动作，保存为“记录灵感”。")
+                .font(.subheadline)
+            ShortcutsLink().accessibilityIdentifier("backTapShortcutsLink")
+            Text("2. 绑定“轻点两下”")
+                .font(.subheadline.bold())
+            Text("iPhone 设置 → 无障碍（部分版本叫“辅助功能”）→ 触控 → 轻点背面 → 轻点两下。在“快捷指令”列表中选择“记录灵感”。")
+                .font(.subheadline)
+            Text("3. 到其他 App 试一下")
+                .font(.subheadline.bold())
+            Text("解锁手机，打开其他 App，再用指尖快速轻点手机背面两下。Thought Mosaic 会打开记录页，有草稿则继续草稿。")
+                .font(.subheadline)
+            Text("首次绑定需在系统设置中完成。已有的操作按钮用途不受影响。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("backTapSetup")
     }
 }

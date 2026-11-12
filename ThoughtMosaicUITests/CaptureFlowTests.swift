@@ -58,8 +58,10 @@ final class CaptureFlowTests: XCTestCase {
                 let shutter = app.buttons["entryA2Shutter"]
                 if !shutter.isHittable { app.swipeUp() }; shutter.tap()
             case "B":
-                let swipe = app.buttons["entryBSwipe"]
-                if !swipe.isHittable { app.swipeUp() }; swipe.tap()
+                XCTAssertTrue(app.staticTexts["1. 创建“记录灵感”快捷指令"].exists)
+                let open = app.buttons["entryBOpen"]
+                for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+                open.tap()
             default: app.buttons["entryCApp"].tap()
             }
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
@@ -67,11 +69,52 @@ final class CaptureFlowTests: XCTestCase {
             else { XCTAssertFalse(app.buttons["saveNote"].isEnabled) }
             editor.tap(); editor.typeText("Entry plan \(plan)")
             app.buttons["finishTyping"].tap()
+            screenshot("entry-\(plan)-before-save")
             app.buttons["saveNote"].tap()
             XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 5))
             screenshot("entry-\(plan)-saved")
             app.buttons["finishCapture"].tap()
         }
+    }
+
+    func testBackTapSetupAndCapture() {
+        app.buttons["exitEditor"].tap()
+        app.buttons["entryLab"].tap()
+        let picker = app.segmentedControls["entryPlanPicker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 4))
+        picker.buttons["B"].tap()
+        XCTAssertTrue(app.staticTexts["1. 创建“记录灵感”快捷指令"].exists)
+        XCTAssertFalse(app.buttons["entryBSwipe"].exists)
+        let open = app.buttons["entryBOpen"]
+        for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+        XCTAssertTrue(open.isHittable)
+        screenshot("back-tap-setup")
+        open.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap(); editor.typeText("Back tap capture")
+        app.buttons["dismissKeyboard"].tap()
+        let save = app.buttons["saveNote"]
+        XCTAssertTrue(save.waitForExistence(timeout: 4))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 5))
+        app.buttons["finishCapture"].tap()
+        XCTAssertTrue(app.staticTexts["Back tap capture"].waitForExistence(timeout: 4))
+    }
+
+    func testExternalQuickCaptureResumesDraftAndPreservesEditing() {
+        editor.tap(); editor.typeText("Keep my quick capture draft")
+        app.buttons["exitEditor"].tap()
+        app.buttons["保留草稿"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["resumeDraft"].waitForExistence(timeout: 4))
+        XCUIDevice.shared.press(.home)
+        app.open(URL(string: "thoughtmosaic://direct")!)
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "Keep my quick capture draft")
+        // Repeated system entry must not replace an in-progress note.
+        app.open(URL(string: "thoughtmosaic://direct")!)
+        let notice = app.buttons["知道了"]
+        if notice.waitForExistence(timeout: 3) { notice.tap() }
+        XCTAssertEqual(editor.value as? String, "Keep my quick capture draft")
     }
 
     func testDraftAndDiscard() {

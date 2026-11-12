@@ -43,6 +43,7 @@ struct CaptureView: View {
             .background(Color(.systemBackground))
             .navigationTitle(saved ? "" : "快速记录")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 if !saved {
                     ToolbarItem(placement: .topBarLeading) {
