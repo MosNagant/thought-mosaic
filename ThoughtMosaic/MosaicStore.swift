@@ -18,7 +18,7 @@ final class MosaicStore: ObservableObject {
             .flatMap { UUID(uuidString: String($0.dropFirst("--test-session=".count))) }
         let folder = testing ? "MosaicUITests/\(testID?.uuidString ?? "Default")" : "ThoughtMosaic"
         repository = MosaicRepository(directory: base.appendingPathComponent(folder))
-        do { archive = try repository.load() }
+        do { archive = try repository.load(); let old = archive; archive.expireTrash(); if archive != old { try repository.write(archive); try? repository.pruneUnusedMedia(in: archive) } }
         catch {
             loadFailed = true
             message = "无法读取本地记录，原文件已保留。\n\(error.localizedDescription)"
@@ -28,6 +28,16 @@ final class MosaicStore: ObservableObject {
     @discardableResult
     func save(_ note: MosaicNote) -> Bool {
         update { try $0.save(note) }
+    }
+
+    @discardableResult
+    func favorite(_ note: MosaicNote) -> Bool {
+        update { $0.setFavorite(note.isFavorite != true, for: note.id) }
+    }
+
+    @discardableResult
+    func tags(_ tags: [String], for note: MosaicNote) -> Bool {
+        update { $0.setTags(tags, for: note.id) }
     }
 
     @discardableResult
@@ -43,7 +53,8 @@ final class MosaicStore: ObservableObject {
         update { if $0.draft?.id == id { $0.draft = nil } }
     }
 
-    private func update(_ change: (inout MosaicArchive) throws -> Void) -> Bool {
+    @discardableResult
+    func update(_ change: (inout MosaicArchive) throws -> Void) -> Bool {
         guard !loadFailed else {
             message = "本地记录尚未成功读取，为保护原文件，暂时无法写入。"
             return false
@@ -60,6 +71,15 @@ final class MosaicStore: ObservableObject {
         }
     }
 
+    func importBackup(_ data: Data) -> Bool {
+        guard !loadFailed else { return false }
+        do { archive = try repository.importBackup(data, into: archive); return true }
+        catch { message = "备份未能导入，原有记录保持不变。\n\(error.localizedDescription)"; return false }
+    }
+    func permanentlyDelete(_ id: UUID) {
+        if update({ $0.removePermanently(id) }) { try? repository.pruneUnusedMedia(in: archive) }
+    }
+
     func importImage(_ image: UIImage, kind: MosaicAttachment.Kind = .photo) throws -> MosaicAttachment {
         let maxSide: CGFloat = 2000
         let scale = min(1, maxSide / max(image.size.width, image.size.height))
@@ -67,6 +87,7 @@ final class MosaicStore: ObservableObject {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIColor.white.setFill(); UIRectFill(CGRect(origin: .zero, size: size))
             image.draw(in: CGRect(origin: .zero, size: size))
         }
         guard let data = resized.jpegData(compressionQuality: 0.85) else { throw MosaicError.invalidAttachment }

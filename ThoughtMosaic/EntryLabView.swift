@@ -13,7 +13,7 @@ enum EntryPlan: String, CaseIterable, Identifiable {
         case .a1: return "这里模拟 Figma 的截图浮窗。真实使用：截图 → 分享 → Thought Mosaic，可以带图写想法并保存。"
         case .a2: return "这里演示桌面组件。你也可以在 iPhone 主屏幕添加真实的 Thought Mosaic 拍照记录组件。"
         case .b: return "设置一次后，在手机背面快速轻点两下，即可从桌面或其他 App 打开记录页。无需在屏幕上滑动。"
-        case .c: return "点击下方 App 图标，进入一张空白记录。真实 App 冷启动也会直接进入记录，有草稿则恢复。"
+        case .c: return "点击下方 App 图标，进入一张空白记录。真实 App 正常启动进入记录首页，可新增记录或继续草稿；快捷指令直接打开编辑器。"
         }
     }
 }

@@ -1,0 +1,34 @@
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const styles={body:'正文',heading:'大字',quote:'引用',code:'等宽'};
+export function structuredEditor(note){return `<section id="structured-editor"><div class="editor-tools"><label>全文样式 <select id="text-style">${Object.entries(styles).map(([id,label])=>`<option value="${id}" ${note.textStyle===id?'selected':''}>${label}</option>`).join('')}</select></label><button type="button" data-structure="add-check">＋ 待办</button><button type="button" data-structure="add-table">＋ 表格</button></div><div class="checklist">${(note.checklist||[]).map((item,i)=>`<div><input type="checkbox" aria-label="完成待办 ${i+1}" data-check="${i}" ${item.isDone?'checked':''}><input aria-label="待办内容 ${i+1}" data-check-text="${i}" value="${esc(item.text)}" placeholder="待办内容"><button data-structure="remove-check" data-index="${i}" aria-label="移除待办 ${i+1}">×</button></div>`).join('')}</div>${note.table?.length?`<div class="table-scroll"><table class="note-table"><tbody>${note.table.map((row,r)=>`<tr>${row.map((cell,c)=>`<td><input aria-label="第${r+1}行第${c+1}列" data-row="${r}" data-col="${c}" value="${esc(cell)}"></td>`).join('')}<td><button data-structure="remove-row" data-index="${r}" aria-label="删除第${r+1}行">×</button></td></tr>`).join('')}</tbody></table></div><div class="editor-tools"><button data-structure="add-row" ${note.table.length>=30?'disabled':''}>添加行</button><button data-structure="add-col" ${note.table[0].length>=6?'disabled':''}>添加列</button><button data-structure="remove-col">删除末列</button></div>`:''}</section>`;}
+export function structuredContent(note){return `<div class="structured-content"><p class="text-style-${Object.hasOwn(styles,note.textStyle)?note.textStyle:'body'}">${esc(note.text)}</p>${(note.checklist||[]).map(i=>`<div class="check-item ${i.isDone?'is-done':''}">${i.isDone?'☑':'○'} ${esc(i.text)}</div>`).join('')}${note.table?.length?`<div class="table-scroll"><table class="note-table">${note.table.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}</div>`;}
+export function bindStructuredEditor(note,changed){
+  const root=document.querySelector('#structured-editor');if(!root)return;
+  const title=document.querySelector('#note-title');title.oninput=()=>{note.titleText=title.value;changed();};
+  root.oninput=e=>{const t=e.target;if(t.id==='text-style'){note.textStyle=t.value;document.querySelector('#thought').className='text-style-'+t.value;}if(t.hasAttribute('data-check-text'))note.checklist[+t.dataset.checkText].text=t.value;if(t.hasAttribute('data-check'))note.checklist[+t.dataset.check].isDone=t.checked;if(t.hasAttribute('data-row'))note.table[+t.dataset.row][+t.dataset.col]=t.value;changed();};
+  root.onclick=e=>{const b=e.target.closest('[data-structure]');if(!b||b.disabled)return;switch(b.dataset.structure){case 'add-check':(note.checklist||=[]).push({id:crypto.randomUUID(),text:'',isDone:false});break;case 'remove-check':note.checklist.splice(+b.dataset.index,1);break;case 'add-table':if(!note.table?.length)note.table=[['',''],['','']];break;case 'add-row':note.table.push(Array(note.table[0].length).fill(''));break;case 'add-col':note.table.forEach(r=>r.push(''));break;case 'remove-row':note.table.splice(+b.dataset.index,1);break;case 'remove-col':note.table.forEach(r=>r.pop());if(!note.table[0].length)note.table=null;break;}root.outerHTML=structuredEditor(note);bindStructuredEditor(note,changed);changed();};
+}
+export function openSketch({openDialog,closeDialog,dialogHeader,save}){
+  let drawing=false,last,ink=false;const paths=[];
+  openDialog(`${dialogHeader('手绘')}<div class="dialog-body"><canvas id="sketch" width="900" height="650" aria-label="用鼠标、手指或触控笔绘画"></canvas><div class="dialog-buttons"><button class="btn" id="sketch-undo">撤销</button><button class="btn" id="sketch-clear">清空</button><button class="btn primary" id="sketch-save" disabled>加入记录</button></div></div>`);
+  const canvas=document.querySelector('#sketch'),ctx=canvas.getContext('2d'),saveButton=document.querySelector('#sketch-save');
+  function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];}
+  function paint(){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#222';ctx.lineWidth=4;ctx.lineCap='round';for(const path of paths){ctx.beginPath();ctx.moveTo(...path[0]);path.forEach(p=>ctx.lineTo(...p));ctx.stroke();}ink=paths.length>0;saveButton.disabled=!ink;}
+  canvas.onpointerdown=e=>{e.preventDefault();drawing=true;canvas.setPointerCapture(e.pointerId);last=point(e);paths.push([last,[last[0]+.1,last[1]+.1]]);paint();};
+  canvas.onpointermove=e=>{if(drawing){paths.at(-1).push(point(e));paint();}};canvas.onpointerup=canvas.onpointercancel=()=>drawing=false;
+  document.querySelector('#sketch-clear').onclick=()=>{paths.length=0;paint();};document.querySelector('#sketch-undo').onclick=()=>{paths.pop();paint();};
+  saveButton.onclick=()=>canvas.toBlob(blob=>{if(blob&&ink){save(blob);closeDialog();}},'image/png');paint();
+}
+let loadOCR;
+export async function extractText(file,{openDialog,closeDialog,dialogHeader,report,append}){
+  let worker,cancelled=false;
+  openDialog(`${dialogHeader('提取文字')}<div class="dialog-body"><p>中英文识别在当前浏览器运行，图片不会上传。首次载入识别模型需要一点时间。</p><p id="ocr-progress" role="status">正在载入…</p><textarea id="ocr-result" aria-label="核对识别文字" hidden></textarea><button class="btn primary" id="ocr-append" disabled>核对后加入正文</button></div>`,{cleanup:()=>{cancelled=true;worker?.terminate();}});
+  try{
+    loadOCR ||= new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./vendor/ocr/tesseract.min.js';s.onload=resolve;s.onerror=()=>{loadOCR=null;s.remove();reject(new Error('识别组件未能载入，请重试。'));};document.head.append(s);});await loadOCR;if(cancelled)return;
+    const base=new URL('./vendor/ocr/',location.href).href;
+    worker=await Tesseract.createWorker(['eng','chi_sim'],1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.slice(0,-1),logger:m=>{const p=document.querySelector('#ocr-progress');if(p&&!cancelled)p.textContent=`本地识别中… ${Math.round((m.progress||0)*100)}%`;}});
+    if(cancelled){await worker.terminate();return;}
+    const {data}=await worker.recognize(file);if(cancelled)return;
+    const input=document.querySelector('#ocr-result'),button=document.querySelector('#ocr-append');input.hidden=false;input.value=data.text.trim();document.querySelector('#ocr-progress').textContent=input.value?'识别完成，请核对后加入正文。':'没有识别到文字。请换一张清晰、正向的图片。';button.disabled=!input.value;input.oninput=()=>button.disabled=!input.value.trim();button.onclick=()=>{append(input.value.trim());closeDialog();};
+  }catch(error){if(!cancelled){document.querySelector('#ocr-progress').textContent='识别没有完成，请关闭后重试。';report(error);}}finally{if(worker){await worker.terminate();worker=null;}}
+}

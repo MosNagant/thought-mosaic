@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum MosaicTheme {
+    static let canvas = Color(white: 252 / 255)
     static let ink = Color(white: 17 / 255)
     static let action = Color(white: 43 / 255)
     static let secondary = Color(white: 102 / 255)

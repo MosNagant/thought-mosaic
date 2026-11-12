@@ -60,6 +60,11 @@ for name in names:
         ref = file(path, 'text.json.xcstrings')
         refs.append(ref)
         resources.append(add(name + ':' + path, 'PBXBuildFile', fileRef=ref))
+    for resource in sorted((ROOT / name).glob('*.xcassets')):
+        path = str(resource.relative_to(ROOT))
+        ref = file(path, 'folder.assetcatalog')
+        refs.append(ref)
+        resources.append(add(name + ':' + path, 'PBXBuildFile', fileRef=ref))
     groups.append(add(name + 'group', 'PBXGroup', children=refs, name=name, sourceTree='<group>'))
     suffix = '.app' if name == 'ThoughtMosaic' else '.appex' if name in ['ThoughtMosaicWidget', 'ThoughtMosaicShare'] else '.xctest'
     product = add(name + 'product', 'PBXFileReference', explicitFileType={'app':'wrapper.application','appex':'wrapper.app-extension','xctest':'wrapper.cfbundle'}[suffix[1:]],

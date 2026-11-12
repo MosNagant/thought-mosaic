@@ -1,11 +1,46 @@
 import Foundation
 
+public enum MosaicCategory: String, Codable, CaseIterable, Identifiable, Sendable {
+    case daily, ideas, travel, reading, feelings, plans
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .daily: return "日常笔记"
+        case .ideas: return "灵感想法"
+        case .travel: return "旅行见闻"
+        case .reading: return "阅读摘记"
+        case .feelings: return "心情随记"
+        case .plans: return "计划清单"
+        }
+    }
+    public var asset: String {
+        switch self {
+        case .daily: return "HomeCategoryDailyNotes"
+        case .ideas: return "HomeCategoryIdeas"
+        case .travel: return "HomeCategoryTravel"
+        case .reading: return "HomeCategoryReading"
+        case .feelings: return "HomeCategoryFeelings"
+        case .plans: return "HomeCategoryPlans"
+        }
+    }
+}
+
+public enum MosaicTextStyle: String, Codable, CaseIterable, Sendable { case body, heading, quote, code }
+
+public struct MosaicChecklistItem: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var text: String
+    public var isDone: Bool
+    public init(id: UUID = UUID(), text: String = "", isDone: Bool = false) { self.id = id; self.text = text; self.isDone = isDone }
+}
+
 public struct MosaicAttachment: Codable, Identifiable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case photo, screenshot, audio, sample }
+    public enum Kind: String, Codable, Sendable { case photo, screenshot, audio, sample, drawing, file }
     public var id: UUID
     public var kind: Kind
     public var filename: String
     public var duration: TimeInterval?
+    public var displayName: String?
 
     public init(id: UUID = UUID(), kind: Kind, filename: String, duration: TimeInterval? = nil) {
         self.id = id
@@ -20,6 +55,8 @@ public struct MosaicAttachment: Codable, Identifiable, Equatable, Sendable {
         case .screenshot: return "截图"
         case .audio: return "语音"
         case .sample: return "示例素材"
+        case .drawing: return "手绘"
+        case .file: return displayName ?? "文件"
         }
     }
 }
@@ -31,24 +68,38 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
     public var attachments: [MosaicAttachment]
     public var createdAt: Date
     public var updatedAt: Date
+    public var category: MosaicCategory?
+    public var isFavorite: Bool?
+    public var deletedAt: Date?
+    public var titleText: String?
+    public var textStyle: MosaicTextStyle?
+    public var checklist: [MosaicChecklistItem]?
+    public var table: [[String]]?
+    public var resolvedCategory: MosaicCategory { category ?? .daily }
 
     public init(id: UUID = UUID(), text: String = "", tags: [String] = [],
-                attachments: [MosaicAttachment] = [], createdAt: Date = Date(), updatedAt: Date = Date()) {
+                attachments: [MosaicAttachment] = [], createdAt: Date = Date(), updatedAt: Date = Date(),
+                category: MosaicCategory? = .daily) {
         self.id = id
         self.text = text
         self.tags = tags
         self.attachments = attachments
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.category = category
     }
 
     public var hasContent: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty
+            || !(titleText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || (checklist ?? []).contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            || (table ?? []).flatMap { $0 }.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     public var title: String {
+        if let title = titleText?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return title }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? (attachments.first?.label ?? "灵感记录") : value
+        return value.isEmpty ? (checklist?.first(where: { !$0.text.isEmpty })?.text ?? table?.flatMap { $0 }.first(where: { !$0.isEmpty }) ?? attachments.first?.label ?? "灵感记录") : value
     }
 
     public static func normalizedTags(_ values: [String]) -> [String] {
@@ -62,9 +113,13 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
 }
 
 public struct MosaicArchive: Codable, Equatable, Sendable {
-    public var schemaVersion: Int = 1
+    public var schemaVersion: Int = 2
     public var notes: [MosaicNote] = []
     public var draft: MosaicNote?
+    public var boards: [MosaicBoard]?
+    public var profile: MosaicProfile?
+    public var customTags: [String]?
+    public var trash: [MosaicNote]?
     public init() {}
 
     public var recentTags: [String] {
@@ -80,6 +135,36 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
         notes.removeAll { $0.id == note.id }
         notes.insert(note, at: 0)
         if draft?.id == note.id { draft = nil }
+    }
+
+    public mutating func setFavorite(_ favorite: Bool, for id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].isFavorite = favorite
+        if draft?.id == id { draft?.isFavorite = favorite }
+    }
+
+    public mutating func setTags(_ tags: [String], for id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].tags = MosaicNote.normalizedTags(tags)
+        if draft?.id == id { draft?.tags = notes[index].tags }
+    }
+}
+
+public struct MosaicNoteFilter: Sendable {
+    public var query = ""
+    public var tag: String?
+    public var category: MosaicCategory?
+    public var favoritesOnly = false
+    public var since: Date?
+    public init() {}
+    public func matches(_ note: MosaicNote) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let searchable = [note.titleText ?? "", note.text, note.tags.joined(separator: " "), (note.checklist ?? []).map(\.text).joined(separator: " "), (note.table ?? []).flatMap { $0 }.joined(separator: " ")].joined(separator: " ")
+        return (query.isEmpty || searchable.localizedCaseInsensitiveContains(query))
+            && (tag == nil || note.tags.contains { $0.caseInsensitiveCompare(tag!) == .orderedSame })
+            && (category == nil || note.resolvedCategory == category)
+            && (!favoritesOnly || note.isFavorite == true)
+            && (since == nil || note.createdAt >= since!)
     }
 }
 
@@ -105,7 +190,7 @@ public struct MosaicRepository {
     public func load() throws -> MosaicArchive {
         guard FileManager.default.fileExists(atPath: archiveURL.path) else { return MosaicArchive() }
         let result = try JSONDecoder().decode(MosaicArchive.self, from: Data(contentsOf: archiveURL))
-        guard result.schemaVersion == 1 else { throw MosaicError.unsupportedArchive }
+        guard (1...2).contains(result.schemaVersion) else { throw MosaicError.unsupportedArchive }
         return result
     }
 
@@ -113,12 +198,14 @@ public struct MosaicRepository {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(archive).write(to: archiveURL, options: .atomic)
+        var current = archive; current.schemaVersion = 2
+        try encoder.encode(current).write(to: archiveURL, options: .atomic)
     }
 
     public func importMedia(_ data: Data, kind: MosaicAttachment.Kind, extension suffix: String,
                             duration: TimeInterval? = nil) throws -> MosaicAttachment {
-        guard !data.isEmpty, ["jpg", "png", "m4a"].contains(suffix) else { throw MosaicError.invalidAttachment }
+        guard !data.isEmpty, data.count <= 25 * 1024 * 1024,
+              ["jpg", "png", "m4a", "pdf", "txt"].contains(suffix.lowercased()) else { throw MosaicError.invalidAttachment }
         try FileManager.default.createDirectory(at: mediaDirectory, withIntermediateDirectories: true)
         let attachment = MosaicAttachment(kind: kind, filename: "\(UUID().uuidString).\(suffix)", duration: duration)
         try data.write(to: mediaDirectory.appendingPathComponent(attachment.filename), options: .atomic)

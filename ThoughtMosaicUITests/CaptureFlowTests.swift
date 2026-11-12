@@ -11,6 +11,7 @@ final class CaptureFlowTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--test-session=\(testSession)", "-AppleLanguages", "(en)"]
         app.launch()
+        if !editor.exists { app.buttons["newNote"].firstMatch.tap() }
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
     }
 
@@ -32,8 +33,10 @@ final class CaptureFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["A quiet corner, a new idea."].waitForExistence(timeout: 3))
         app.terminate()
         app.launch()
+        app.buttons["newNote"].firstMatch.tap()
         XCTAssertTrue(app.buttons["exitEditor"].waitForExistence(timeout: 5))
         app.buttons["exitEditor"].tap()
+        if app.buttons["showAllRecords"].exists { app.buttons["showAllRecords"].tap() }
         XCTAssertTrue(app.staticTexts["A quiet corner, a new idea."].waitForExistence(timeout: 3))
     }
 
@@ -79,7 +82,7 @@ final class CaptureFlowTests: XCTestCase {
 
     func testBackTapSetupAndCapture() {
         app.buttons["exitEditor"].tap()
-        app.buttons["entryLab"].tap()
+        let lab = app.buttons["entryLab"]; for _ in 0..<4 where !lab.isHittable { app.swipeUp() }; lab.tap()
         let picker = app.segmentedControls["entryPlanPicker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 4))
         picker.buttons["B"].tap()
@@ -197,6 +200,7 @@ final class CaptureFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 3))
         app.buttons["finishCapture"].tap()
         app.staticTexts["Keep saved text"].tap()
+        app.buttons["editRecord"].tap()
         app.buttons["addTags"].tap()
         let search = app.textFields["tagSearch"]
         search.tap(); search.typeText("Temporary")
@@ -205,7 +209,7 @@ final class CaptureFlowTests: XCTestCase {
         app.buttons["取消标签修改"].tap()
         XCTAssertFalse(app.buttons["Temporary"].exists)
         app.buttons["exitEditor"].tap()
-        XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["保留草稿"].exists)
     }
 
@@ -220,10 +224,12 @@ final class CaptureFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 3))
         app.buttons["finishCapture"].tap()
         app.terminate(); app.launch()
-        app.buttons["exitEditor"].tap()
+        app.buttons["查找"].firstMatch.tap()
+        app.buttons["findList"].tap()
         let note = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'note-' ")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 3))
         note.tap()
+        app.buttons["editRecord"].tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
         XCTAssertEqual(editor.value as? String, text)
     }

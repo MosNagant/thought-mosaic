@@ -1,6 +1,8 @@
 import SwiftUI
 import PhotosUI
 import AVFoundation
+import UniformTypeIdentifiers
+import VisionKit
 
 struct CaptureView: View {
     @EnvironmentObject private var store: MosaicStore
@@ -20,10 +22,17 @@ struct CaptureView: View {
     @State private var importedKind: MosaicAttachment.Kind = .photo
     @State private var resumeEditingAfterExit = false
     @State private var audioStartTask: Task<Void, Never>?
+    @State private var showFiles = false
+    @State private var extractingText = false
+    @State private var recognizedText = ""
+    @State private var pendingTool: String?
+    @State private var keyboardVisible = false
     @FocusState private var editingText: Bool
+    @FocusState private var editingTitle: Bool
+    @State private var editingStructure = false
     let entry: CaptureEntry
 
-    enum Sheet: String, Identifiable { case tags, camera; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case tags, camera, add, drawing, scan, recognized; var id: String { rawValue } }
 
     init(note: MosaicNote, entry: CaptureEntry) {
         _note = State(initialValue: note)
@@ -60,10 +69,10 @@ struct CaptureView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if editingText {
+                if keyboardVisible || editingText || editingTitle || editingStructure {
                     HStack {
                         Spacer()
-                        Button("收起键盘", systemImage: "keyboard.chevron.compact.down") { editingText = false }
+                        Button("收起键盘", systemImage: "keyboard.chevron.compact.down") { hideKeyboard() }
                             .frame(minHeight: 44).accessibilityIdentifier("dismissKeyboard")
                     }
                     .padding(.horizontal, 20).background(.regularMaterial)
@@ -82,10 +91,22 @@ struct CaptureView: View {
             } message: { Text("你想怎么处理这次记录？") }
         }
         .interactiveDismissDisabled()
-        .sheet(item: $sheet) { value in
+        .sheet(item: $sheet, onDismiss: { if let tool = pendingTool { pendingTool = nil; performTool(tool) } }) { value in
             switch value {
             case .tags:
                 TagSheet(selected: note.tags, recent: store.archive.recentTags) { note.tags = $0 }
+            case .add: addPanel
+            case .drawing: SketchSheet { addImage($0, kind: .drawing) }
+            case .scan: ScanSheet(finish: { images in images.forEach { addImage($0, kind: .photo) }; sheet = nil }, failed: { error in sheet = nil; if let error { store.message = error.localizedDescription } })
+            case .recognized:
+                NavigationStack {
+                    TextEditor(text: $recognizedText).padding().navigationTitle("核对识别文字")
+                        .safeAreaInset(edge: .bottom) { Text("在设备上识别，请核对后加入正文。图片不会上传。").font(.caption).padding() }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("取消") { sheet = nil } }
+                            ToolbarItem(placement: .confirmationAction) { Button("加入正文") { note.text += (note.text.isEmpty ? "" : "\n") + recognizedText; sheet = nil }.disabled(recognizedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+                        }
+                }
             case .camera:
                 CameraPicker(onImage: { image in
                     addImage(image, kind: .photo)
@@ -103,10 +124,23 @@ struct CaptureView: View {
                     guard let data = try await value.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
                         throw MosaicError.invalidAttachment
                     }
-                    addImage(image, kind: importedKind)
+                    if extractingText {
+                        recognizedText = try await recognizeLocalText(image)
+                        if recognizedText.isEmpty { store.message = "没有识别到文字，请换一张清晰、正向的图片。" }
+                        else { sheet = .recognized }
+                    } else { addImage(image, kind: importedKind) }
                 } catch { store.message = "图片未能导入。\n\(error.localizedDescription)" }
             }
         }
+        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .plainText]) { result in
+            do {
+                let url = try result.get(); let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                var attachment = try store.repository.importMedia(Data(contentsOf: url), kind: .file, extension: url.pathExtension.lowercased())
+                attachment.displayName = url.lastPathComponent; note.attachments.append(attachment)
+            } catch { store.message = "文件未能导入。请选择 25 MB 以内的 PDF 或 TXT 文件。\n\(error.localizedDescription)" }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .alert("提示", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("知道了") { store.message = nil }
         } message: { Text(store.message ?? "") }
@@ -143,6 +177,8 @@ struct CaptureView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(note.attachments) { attachment in attachmentCard(attachment) }
+                TextField("标题（可选）", text: Binding(get: { note.titleText ?? "" }, set: { note.titleText = $0 }))
+                    .font(.title2.bold()).focused($editingTitle).accessibilityIdentifier("noteTitle")
                 Text("想记住什么？一句话也可以。")
                     .font(.headline).foregroundStyle(MosaicTheme.ink).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 0) {
@@ -154,16 +190,16 @@ struct CaptureView: View {
                         TextEditor(text: $note.text)
                             .scrollContentBackground(.hidden).frame(height: 140)
                             .focused($editingText).accessibilityLabel("想法内容").accessibilityIdentifier("thoughtText")
-                    }.font(.callout)
+                    }.font((note.textStyle ?? .body).font)
                     HStack {
-                        if editingText {
-                            Button("完成输入") { editingText = false }
+                        if keyboardVisible || editingText || editingTitle || editingStructure {
+                            Button("完成输入") { hideKeyboard() }
                                 .font(.footnote).frame(minHeight: 44)
                                 .accessibilityIdentifier("finishTyping")
                         }
                         Spacer()
                         Button {
-                            editingText = false
+                            hideKeyboard()
                             requestingAudio = true
                             audioStartTask = Task { @MainActor in
                                 defer { requestingAudio = false }
@@ -178,13 +214,18 @@ struct CaptureView: View {
                     }
                 }.padding(10).frame(minHeight: 146)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(MosaicTheme.line))
+                editorToolbar
+                StructuredNoteEditor(note: $note, focused: { editingStructure = $0 })
                 HStack(spacing: 10) {
                     Button("▣  拍照") { Task { await openCamera() } }.frame(maxWidth: 140)
-                    Button("▧  添加图片") { editingText = false; importedKind = .photo; showPhotos = true }
+                    Button("▧  添加图片") { hideKeyboard(); extractingText = false; importedKind = .photo; showPhotos = true }
                         .frame(maxWidth: 158).accessibilityIdentifier("addPhoto")
                 }.buttonStyle(MosaicButtonStyle()).disabled(importing || audio.isRecording || requestingAudio)
-                if importing { ProgressView("正在导入图片…").font(.caption) }
+                if importing { ProgressView("正在处理素材…").font(.caption) }
                 Divider().overlay(MosaicTheme.line)
+                Picker("分类", selection: Binding(get: { note.resolvedCategory }, set: { note.category = $0 })) {
+                    ForEach(MosaicCategory.allCases) { category in Text(category.title).tag(category) }
+                }.accessibilityIdentifier("noteCategory")
                 Text("标签（可选）").font(.callout.bold())
                 TagFlow {
                     ForEach(note.tags, id: \.self) { tag in
@@ -231,7 +272,9 @@ struct CaptureView: View {
                         Text(recordingTime(attachment.duration ?? 0)).monospacedDigit()
                     }.padding(12)
                 }.buttonStyle(.plain).disabled(audio.isRecording)
-            case .photo, .screenshot:
+            case .file:
+                if let url = store.repository.mediaURL(for: attachment) { ShareLink(item: url) { Label(attachment.label, systemImage: "doc") }.padding() }
+            case .photo, .screenshot, .drawing:
                 if let url = store.repository.mediaURL(for: attachment) {
                     AttachmentImage(url: url, label: attachment.label)
                 } else {
@@ -255,18 +298,62 @@ struct CaptureView: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(MosaicTheme.line))
     }
 
+    private func hideKeyboard() {
+        editingText = false; editingTitle = false; editingStructure = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+    private var editorToolbar: some View {
+        HStack {
+            Menu {
+                Picker("全文文字样式", selection: Binding(get: { note.textStyle ?? .body }, set: { note.textStyle = $0 })) {
+                    ForEach(MosaicTextStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            } label: { Text("Aa").font(.title3) }.accessibilityLabel("全文文字样式")
+            Spacer()
+            Button { note.checklist = (note.checklist ?? []) + [.init()] } label: { Image("EditorKeyboardIconChecklist") }.accessibilityLabel("添加待办").accessibilityIdentifier("addChecklist")
+            Spacer()
+            Button { if note.table == nil || note.table?.isEmpty == true { note.table = [["", ""], ["", ""]] } } label: { Image("EditorKeyboardIconTable") }.accessibilityLabel("添加表格").accessibilityIdentifier("addTable")
+            Spacer()
+            Button { hideKeyboard(); sheet = .add } label: { Image("EditorKeyboardIconPlus") }.accessibilityLabel("更多素材").accessibilityIdentifier("moreMaterials")
+        }.padding(12).frame(minHeight: 48).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 12))
+            .disabled(importing || audio.isRecording || requestingAudio)
+    }
+    private var addPanel: some View {
+        NavigationStack {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 24) {
+                ForEach([("image", "图片", "Image"), ("camera", "相机", "Camera"), ("drawing", "手绘", "Pen"), ("table", "表格", "Table"), ("file", "文件", "Folder"), ("scan", "扫描文档", "Scan"), ("ocr", "提取文字", "Text")], id: \.0) { tool in
+                    Button { pendingTool = tool.0; sheet = nil } label: { VStack(spacing: 12) { Image("EditorAddIcon" + tool.2).frame(height: 32); Text(tool.1).font(.caption) }.frame(maxWidth: .infinity, minHeight: 70) }.buttonStyle(.plain)
+                }
+            }.padding().navigationTitle("添加内容").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { sheet = nil } } }
+        }.presentationDetents([.medium])
+    }
+    private func performTool(_ tool: String) {
+        switch tool {
+        case "image", "ocr": extractingText = tool == "ocr"; importedKind = .photo; showPhotos = true
+        case "camera": Task { await openCamera() }
+        case "drawing": sheet = .drawing
+        case "table": if note.table == nil || note.table?.isEmpty == true { note.table = [["", ""], ["", ""]] }
+        case "file": showFiles = true
+        case "scan":
+            if VNDocumentCameraViewController.isSupported { sheet = .scan }
+            else { store.message = "当前设备不支持文档相机。可用“添加图片”导入文档照片，再用“提取文字”识别。" }
+        default: break
+        }
+    }
+
     private var isSavedNote: Bool { store.archive.notes.contains { $0.id == note.id } }
 
     private func requestExit() {
         resumeEditingAfterExit = editingText
-        editingText = false
+        hideKeyboard()
         finishRecording()
         audio.stopPlayback()
         if note != original || (note.hasContent && !isSavedNote) { showExit = true }
         else { dismiss() }
     }
     private func save() {
-        editingText = false
+        hideKeyboard()
         audio.stopPlayback()
         if store.save(note) { original = note; saved = true }
     }
@@ -287,7 +374,7 @@ struct CaptureView: View {
         } catch { store.message = "录音未能加入记录。\n\(error.localizedDescription)" }
     }
     private func openCamera() async {
-        editingText = false
+        hideKeyboard()
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
             store.message = "当前设备没有可用相机。模拟器中可以通过“添加图片”或“体验 Figma 示例”演示。"
             return
@@ -306,7 +393,7 @@ struct CaptureView: View {
 }
 
 /// Decode once per attachment, off the UI thread. Typing must not reload full-size photos.
-private struct AttachmentImage: View {
+struct AttachmentImage: View {
     let url: URL
     let label: String
     @State private var image: UIImage?

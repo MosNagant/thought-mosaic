@@ -9,3 +9,8 @@ xcuserdata/
 *.dmg
 .tools/
 artifacts/
+# Generated browser OCR runtime; recreate from the pinned SHA-256 manifest.
+web/dist/vendor/ocr/*.wasm.js
+web/dist/vendor/ocr/*.traineddata.gz
+web/dist/vendor/ocr/tesseract.min.js
+web/dist/vendor/ocr/worker.min.js

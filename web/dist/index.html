@@ -9,6 +9,7 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./entries.css">
+  <link rel="stylesheet" href="./workspace.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -17,6 +18,8 @@
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <input id="image-picker" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden>
   <input id="backup-picker" type="file" accept="application/json,.json" hidden>
+  <input id="document-picker" type="file" accept="application/pdf,text/plain,.pdf,.txt" hidden>
+  <input id="ocr-picker" type="file" accept="image/*" hidden>
   <noscript>请启用 JavaScript 来使用 Thought Mosaic。</noscript>
 </body>
 </html>

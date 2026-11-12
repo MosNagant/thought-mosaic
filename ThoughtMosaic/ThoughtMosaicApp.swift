@@ -27,10 +27,19 @@ struct RootView: View {
     @StateObject private var launchRouter = MosaicLaunchRouter.shared
     @State private var session: CaptureSession?
     @State private var launched = false
+    @State private var selectedTab: WorkspaceTab = .record
     var body: some View {
-        NavigationStack {
-            LibraryView { note, entry in open(note: note, entry: entry) }
+        TabView(selection: $selectedTab) {
+            NavigationStack { RecordHomeView(capture: open) }
+                .tabItem { Label("记录", image: "HomeIconEdit") }.tag(WorkspaceTab.record)
+            NavigationStack { LibraryView(capture: open) }
+                .tabItem { Label("查找", image: "HomeIconSearch") }.tag(WorkspaceTab.find)
+            NavigationStack { BoardsView(capture: open) }
+                .tabItem { Label("灵感板", image: "HomeIconBoard") }.tag(WorkspaceTab.boards)
+            NavigationStack { ProfileView(capture: open) }
+                .tabItem { Label("我的", image: "HomeIconUser") }.tag(WorkspaceTab.profile)
         }
+        .alert("提示", isPresented: Binding(get: { store.message != nil && session == nil }, set: { if !$0 { store.message = nil } })) { Button("知道了") { store.message = nil } } message: { Text(store.message ?? "") }
         .fullScreenCover(item: $session, onDismiss: resumePendingEntry) { value in
             CaptureView(note: value.note, entry: value.entry)
         }
@@ -41,7 +50,7 @@ struct RootView: View {
             if let entry = launchRouter.pending {
                 launchRouter.pending = nil
                 route(entry)
-            } else if !imported && store.sharedImportCount == 0 { open(note: store.archive.draft ?? MosaicNote(), entry: .direct) }
+            } else if imported || store.sharedImportCount > 0 { selectedTab = .find }
         }
         .onOpenURL { url in
             guard url.scheme == "thoughtmosaic" else { return }
@@ -63,6 +72,7 @@ struct RootView: View {
     }
 
     private func open(note: MosaicNote, entry: CaptureEntry) {
+        selectedTab = .find
         session = CaptureSession(note: note, entry: entry)
     }
     private func resumePendingEntry() {
