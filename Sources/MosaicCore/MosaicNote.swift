@@ -5,12 +5,12 @@ public enum MosaicCategory: String, Codable, CaseIterable, Identifiable, Sendabl
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .daily: return "日常笔记"
-        case .ideas: return "灵感想法"
-        case .travel: return "旅行见闻"
-        case .reading: return "阅读摘记"
-        case .feelings: return "心情随记"
-        case .plans: return "计划清单"
+        case .daily: return "Daily notes"
+        case .ideas: return "Ideas"
+        case .travel: return "Travel"
+        case .reading: return "Reading"
+        case .feelings: return "Feelings"
+        case .plans: return "Plans"
         }
     }
     public var asset: String {
@@ -51,12 +51,12 @@ public struct MosaicAttachment: Codable, Identifiable, Equatable, Sendable {
 
     public var label: String {
         switch kind {
-        case .photo: return "照片"
-        case .screenshot: return "截图"
-        case .audio: return "语音"
-        case .sample: return "示例素材"
-        case .drawing: return "手绘"
-        case .file: return displayName ?? "文件"
+        case .photo: return "Photos"
+        case .screenshot: return "Screenshot"
+        case .audio: return "Audio"
+        case .sample: return "Example material"
+        case .drawing: return "Sketch"
+        case .file: return displayName ?? "Files"
         }
     }
 }
@@ -99,7 +99,7 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
     public var title: String {
         if let title = titleText?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return title }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? (checklist?.first(where: { !$0.text.isEmpty })?.text ?? table?.flatMap { $0 }.first(where: { !$0.isEmpty }) ?? attachments.first?.label ?? "灵感记录") : value
+        return value.isEmpty ? (checklist?.first(where: { !$0.text.isEmpty })?.text ?? table?.flatMap { $0 }.first(where: { !$0.isEmpty }) ?? attachments.first?.label ?? "Idea record") : value
     }
 
     public static func normalizedTags(_ values: [String]) -> [String] {
@@ -124,7 +124,7 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
 
     public var recentTags: [String] {
         MosaicNote.normalizedTags(notes.sorted { $0.updatedAt > $1.updatedAt }.flatMap(\.tags)
-            + ["街头观察", "人物动作", "绘画参考", "日常生活"])
+            + ["Street observation", "Figure poses", "Drawing reference", "Everyday ideas"])
     }
 
     public mutating func save(_ value: MosaicNote, now: Date = Date()) throws {
@@ -172,9 +172,9 @@ public enum MosaicError: LocalizedError {
     case emptyNote, unsupportedArchive, invalidAttachment
     public var errorDescription: String? {
         switch self {
-        case .emptyNote: return "写下一句话，或添加一份素材后再保存。"
-        case .unsupportedArchive: return "记录来自更新版本，请更新 App 后再打开。"
-        case .invalidAttachment: return "素材文件无法读取，请重新添加。"
+        case .emptyNote: return "Write a thought or add an attachment before saving."
+        case .unsupportedArchive: return "These records were created by a newer app version. Update the app to open them."
+        case .invalidAttachment: return "Attachment could not be read. Please add it again."
         }
     }
 }

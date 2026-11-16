@@ -86,9 +86,9 @@ final class AudioService: NSObject, ObservableObject, AVAudioPlayerDelegate {
         case permissionDenied, recordingFailed, playbackFailed
         var errorDescription: String? {
             switch self {
-            case .permissionDenied: return "麦克风权限未开启。可在 iPhone 设置中允许 Thought Mosaic 使用麦克风。"
-            case .recordingFailed: return "录音未能开始，请稍后重试。"
-            case .playbackFailed: return "这段语音暂时无法播放。"
+            case .permissionDenied: return "Microphone access is off. Allow Thought Mosaic to use the microphone in iPhone Settings."
+            case .recordingFailed: return "Recording could not start. Please try again."
+            case .playbackFailed: return "This audio could not be played."
             }
         }
     }

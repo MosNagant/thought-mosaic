@@ -5,6 +5,7 @@ import UIKit
 final class MosaicStore: ObservableObject {
     @Published private(set) var archive = MosaicArchive()
     @Published var message: String?
+    @Published var savedSuccessfully = false
     @Published private(set) var loadFailed = false
     @Published var requestedEntry: CaptureEntry?
     @Published var sharedImportCount = 0
@@ -14,14 +15,15 @@ final class MosaicStore: ObservableObject {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let arguments = ProcessInfo.processInfo.arguments
         let testing = arguments.contains("--ui-testing")
+        if testing { UserDefaults.standard.set(false, forKey: "findUsesList") }
         let testID = arguments.first { $0.hasPrefix("--test-session=") }
             .flatMap { UUID(uuidString: String($0.dropFirst("--test-session=".count))) }
         let folder = testing ? "MosaicUITests/\(testID?.uuidString ?? "Default")" : "ThoughtMosaic"
         repository = MosaicRepository(directory: base.appendingPathComponent(folder))
-        do { archive = try repository.load(); let old = archive; archive.expireTrash(); if archive != old { try repository.write(archive); try? repository.pruneUnusedMedia(in: archive) } }
+        do { if !FileManager.default.fileExists(atPath:repository.archiveURL.path) && (!testing || arguments.contains("--wireframe-demo")) { try repository.write(.wireframeExamples()) }; archive = try repository.load(); let old = archive; archive.expireTrash(); if archive != old { try repository.write(archive); try? repository.pruneUnusedMedia(in: archive) } }
         catch {
             loadFailed = true
-            message = "无法读取本地记录，原文件已保留。\n\(error.localizedDescription)"
+            message = "Local records could not be read. Original files were kept.\n\(error.localizedDescription)"
         }
     }
 
@@ -56,7 +58,7 @@ final class MosaicStore: ObservableObject {
     @discardableResult
     func update(_ change: (inout MosaicArchive) throws -> Void) -> Bool {
         guard !loadFailed else {
-            message = "本地记录尚未成功读取，为保护原文件，暂时无法写入。"
+            message = "Local records could not be loaded. Writing is paused to protect your files."
             return false
         }
         do {
@@ -66,7 +68,7 @@ final class MosaicStore: ObservableObject {
             archive = next
             return true
         } catch {
-            message = "保存失败，内容仍留在编辑页。\n\(error.localizedDescription)"
+            message = "Could not save. Your content is still in the editor.\n\(error.localizedDescription)"
             return false
         }
     }
@@ -74,7 +76,7 @@ final class MosaicStore: ObservableObject {
     func importBackup(_ data: Data) -> Bool {
         guard !loadFailed else { return false }
         do { archive = try repository.importBackup(data, into: archive); return true }
-        catch { message = "备份未能导入，原有记录保持不变。\n\(error.localizedDescription)"; return false }
+        catch { message = "Could not import the backup. Existing records were kept.\n\(error.localizedDescription)"; return false }
     }
     func permanentlyDelete(_ id: UUID) {
         if update({ $0.removePermanently(id) }) { try? repository.pruneUnusedMedia(in: archive) }
@@ -101,11 +103,11 @@ final class MosaicStore: ObservableObject {
             let report = try MosaicShareInbox.shared().importPending(into: repository)
             archive = report.archive
             sharedImportCount += report.imported.count
-            if report.failureCount > 0 { message = "有 \(report.failureCount) 条分享暂时未能导入，原分享已保留，稍后打开 App 会重试。" }
+            if report.failureCount > 0 { message = "\(report.failureCount) shared captures could not be imported. Originals were kept and will be retried next time." }
             return !report.imported.isEmpty
         } catch MosaicShareInbox.InboxError.unavailable {
             // The main app remains usable on builds without provisioned App Groups.
             return false
-        } catch { message = "分享内容暂时未能导入，原文件已保留。\n\(error.localizedDescription)"; return false }
+        } catch { message = "Could not import shared captures. Original files were kept.\n\(error.localizedDescription)"; return false }
     }
 }

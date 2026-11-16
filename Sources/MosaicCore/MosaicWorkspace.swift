@@ -35,15 +35,15 @@ public struct MosaicBoard: Codable, Identifiable, Equatable, Sendable {
             for b in members.dropFirst(index + 1) {
                 guard !connections.contains(where: { ($0.from == a.id && $0.to == b.id) || ($0.from == b.id && $0.to == a.id) }) else { continue }
                 let tags = a.tags.filter { tag in b.tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
-                if !tags.isEmpty { result.append(.init(from: a.id, to: b.id, reason: "共同标签：" + tags.joined(separator: "、"), isDemo: true)) }
+                if !tags.isEmpty { result.append(.init(from: a.id, to: b.id, reason: "Shared tags: " + tags.joined(separator: "、"), isDemo: true)) }
             }
         }
         return result
     }
 }
 public struct MosaicProfile: Codable, Equatable, Sendable {
-    public var name: String = "我的空间"
-    public var handle: String = ""
+    public var name: String = "Liu Luyao"
+    public var handle: String = "liuluyao"
     public var bio: String = ""
     public var avatar: MosaicAttachment?
     public init() {}
@@ -72,5 +72,28 @@ public extension MosaicArchive {
         for i in (trash ?? []).indices { let value = tags(trash?[i].tags ?? []); trash?[i].tags = value }
         if draft != nil { let value = tags(draft?.tags ?? []); draft?.tags = value }
         customTags = tags(customTags ?? [])
+    }
+}
+
+/// First-launch wireframe examples. Existing archives are never replaced.
+public extension MosaicArchive {
+    static func wireframeExamples(now: Date = Date()) -> MosaicArchive {
+        var result = MosaicArchive()
+        let titles = ["Graduation show poster", "Large type & whitespace", "Curved composition", "Color blocks", "Stage lighting study"]
+        let tags = [["Poster","Colors"],["Poster"],["Poster"],["Poster","Colors"],["Shows"]]
+        result.notes = titles.enumerated().map { index,title in
+            var note = MosaicNote(tags:tags[index],attachments:[.init(kind:.sample,filename:"")],createdAt:now.addingTimeInterval(Double(-index)*86400),updatedAt:now.addingTimeInterval(Double(-index)))
+            note.titleText=title; note.category = index == 4 ? .ideas : .daily; return note
+        }
+        let boardNames = ["Figure pose reference","Visual style exploration","Future project ideas","Everyday inspiration","Audiovisual Performance"]
+        let positions:[(Double,Double)] = [(10,0),(234,0),(125,116),(6,260),(234,260)]
+        result.boards = boardNames.enumerated().map { index,title in
+            var board=MosaicBoard(title:title,detail:index == 1 ? "Poster design, layout and color ideas." : "")
+            board.createdAt = now.addingTimeInterval(-Double(index)*86400);board.updatedAt=now.addingTimeInterval(-Double(index))
+            if index == 1 { board.cards=result.notes.enumerated().map { i,n in .init(noteID:n.id,x:positions[i].0,y:positions[i].1) };board.connections=[.init(from:result.notes[0].id,to:result.notes[2].id,reason:"Composition"),.init(from:result.notes[1].id,to:result.notes[2].id,reason:"Visual style"),.init(from:result.notes[2].id,to:result.notes[3].id,reason:"Color"),.init(from:result.notes[2].id,to:result.notes[4].id,reason:"Lighting")] }
+            return board
+        }
+        result.customTags=["Poster","Colors","Shows","Typography","Photography","Sketches"]
+        result.profile=MosaicProfile();return result
     }
 }

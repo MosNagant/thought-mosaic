@@ -27,8 +27,8 @@ public struct MosaicShareInbox {
         case unavailable, invalidItem
         public var errorDescription: String? {
             switch self {
-            case .unavailable: return "共享空间尚未配置。请在 Xcode 为 App 和分享扩展启用同一个 App Group，再安装到设备。"
-            case .invalidItem: return "分享内容不完整或图片过大，原内容尚未保存，请重新分享。"
+            case .unavailable: return "Shared storage is not configured. Enable the same App Group for the app and share extension in Xcode, then reinstall."
+            case .invalidItem: return "The shared capture is incomplete or its image is too large. It has not been saved; please share it again."
             }
         }
     }

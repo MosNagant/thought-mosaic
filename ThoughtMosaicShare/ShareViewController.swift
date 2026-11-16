@@ -109,7 +109,7 @@ final class ShareCaptureModel: ObservableObject {
             }
             loadedSuccessfully = true
         } catch is CancellationError { }
-        catch { self.error = "素材没有完整载入，请取消后重新分享。\n\(error.localizedDescription)" }
+        catch { self.error = "Some attachments could not be loaded. Cancel and share again.\n\(error.localizedDescription)" }
     }
     private nonisolated static func imageData(from value: Any?) throws -> Data {
         if let image = value as? UIImage, let data = image.jpegData(compressionQuality: 0.9) { return data }
@@ -154,19 +154,19 @@ private struct ShareCaptureView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if model.saved {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 60)).padding(.top, 30)
-                        Text("已保存").font(.title.bold()).accessibilityIdentifier("sharedSaved")
-                        Text("已保留这次分享。打开 Thought Mosaic 后，会自动加入记录列表。")
+                        Text("Saved successfully").font(.title.bold()).accessibilityIdentifier("sharedSaved")
+                        Text("Your shared content is saved. Open Thought Mosaic to add it to your records.")
                             .foregroundStyle(.secondary)
-                        Button("完成", action: close).buttonStyle(MosaicButtonStyle(primary: true))
+                        Button("Done", action: close).buttonStyle(MosaicButtonStyle(primary: true))
                     } else {
-                        if model.loading { ProgressView("正在接收分享内容…") }
+                        if model.loading { ProgressView("Receiving shared content…") }
                         if let error = model.error { Text(error).foregroundStyle(.red).font(.footnote) }
                         ForEach(model.note.attachments) { attachment in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Text("分享的图片").font(.caption)
+                                    Text("Shared image").font(.caption)
                                     Spacer()
-                                    Button("移除", systemImage: "xmark") { model.note.attachments.removeAll { $0.id == attachment.id } }
+                                    Button("Remove", systemImage: "xmark") { model.note.attachments.removeAll { $0.id == attachment.id } }
                                         .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                                 }
                                 if let image = model.previews[attachment.id] {
@@ -174,36 +174,36 @@ private struct ShareCaptureView: View {
                                 }
                             }.padding(10).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 14))
                         }
-                        Text("想记住什么？一句话也可以。").font(.headline)
+                        Text("What would you like to remember?").font(.headline)
                         TextEditor(text: $model.note.text).frame(height: 120).focused($typing)
                             .padding(8).overlay(RoundedRectangle(cornerRadius: 12).stroke(MosaicTheme.line))
-                            .accessibilityLabel("分享想法内容").accessibilityIdentifier("sharedThoughtText")
-                        if typing { Button("完成输入") { typing = false }.frame(minHeight: 44) }
-                        Text("标签（可选）").font(.subheadline.bold())
+                            .accessibilityLabel("Shared thought").accessibilityIdentifier("sharedThoughtText")
+                        if typing { Button("Dismiss keyboard") { typing = false }.frame(minHeight: 44) }
+                        Text("Tags (optional)").font(.subheadline.bold())
                         TagFlow {
                             ForEach(model.note.tags, id: \.self) { TagChip(text: $0) }
-                            Button("＋ 添加标签") { typing = false; showTags = true }.frame(minHeight: 44)
+                            Button("+ Add tag") { typing = false; showTags = true }.frame(minHeight: 44)
                         }
                     }
                 }.padding(20)
             }
-            .navigationTitle("截图与灵感").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Shared record").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !model.saved {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { typing = false; confirmCancel = true } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { typing = false; confirmCancel = true } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("保存") { typing = false; model.save() }.buttonStyle(.borderedProminent)
+                        Button("Save") { typing = false; model.save() }.buttonStyle(.borderedProminent)
                             .disabled(model.loading || !model.note.hasContent || !model.loadedSuccessfully)
                             .accessibilityIdentifier("saveSharedNote")
                     }
                 }
             }
-            .alert("放弃这次分享？", isPresented: $confirmCancel) {
-                Button("继续编辑", role: .cancel) {}
-                Button("放弃", role: .destructive, action: close)
-            } message: { Text("未保存的文字不会保留，原始截图仍在来源 App 中。") }
+            .alert("Discard this shared record?", isPresented: $confirmCancel) {
+                Button("Keep editing", role: .cancel) {}
+                Button("Discard", role: .destructive, action: close)
+            } message: { Text("Unsaved text will be discarded. The original image stays in its source app.") }
             .sheet(isPresented: $showTags) {
-                TagSheet(selected: model.note.tags, recent: ["街头观察", "绘画参考", "人物动作", "日常生活"]) { model.note.tags = $0 }
+                TagSheet(selected: model.note.tags, recent: ["Street observation", "Drawing references", "Figure poses", "Daily life"]) { model.note.tags = $0 }
             }
         }.tint(MosaicTheme.action)
     }

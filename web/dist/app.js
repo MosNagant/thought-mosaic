@@ -1,6 +1,6 @@
 import { profileMarkup, bindProfile } from './profile.js';
 import { encodeBackup, decodeBackup } from './backup.js';
-import { importWorkspace } from './model.js';
+import { importWorkspace, seedWireframeExamples } from './model.js';
 import { boardsMarkup, canvasMarkup, bindBoards } from './boards.js';
 import { newBoard, addBoardCard, updateWorkspace, changeBoard } from './model.js';
 import { structuredEditor, structuredContent, bindStructuredEditor, openSketch, extractText } from './editor-tools.js';
@@ -11,7 +11,7 @@ import { DEFAULT_TAGS, normalizeTags, newNote, hasContent, title, signature, mat
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $('#app'), dialog = $('#dialog');
-const state = { notes: [], drafts: [], boards:[], profile:{name:'我的空间'}, customTags:[], trash:[], view: 'home', category: '', favoritesOnly:false, since:null, layout:'grid', tagOverview:true, filter: 'all', tag: '', query: '', note: null, original: null, baseUpdatedAt: null, busy: false, storageError: '', recording: false, entryPlan: 'a1', entryStep: 'ready', entryScreenshot: null };
+const state = { notes: [], drafts: [], boards:[], profile:{name:'My space'}, customTags:[], trash:[], view: 'home', category: '', favoritesOnly:false, since:null, layout:'grid', tagOverview:true, filter: 'all', tag: '', query: '', note: null, original: null, baseUpdatedAt: null, busy: false, storageError: '', recording: false, entryPlan: 'a1', entryStep: 'ready', entryScreenshot: null };
 const paths = {
   plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="m15 5-7 7 7 7"/>', close: '<path d="m6 6 12 12M6 18 18 6"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -25,89 +25,91 @@ const paths = {
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.edit}</svg>`;
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const sampleArt = '<div class="sample-art" role="img" aria-label="Figma 原型中的人物和场景灰色示意图"><i></i><i></i><i></i></div>';
-const brand = `<button class="brand" data-action="home" aria-label="Thought Mosaic 首页"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">Thought Mosaic<span class="brand-sub">灵感，从此刻开始</span></span></button>`;
+const sampleArt = '<div class="sample-art" role="img" aria-label="Wireframe image placeholder"></div>';
+
 let draftTimer, draftQueue = Promise.resolve(), pendingDraft = false, toastTimer;
 let objectURLs = [], recorder = null, audioStream = null, recordingInterval, recordingStart, recordingPromise, audioRequest = 0, cameraRequest = 0, cameraStream = null, dialogCleanup = null, dialogReturnFocus;
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('thought-mosaic-updates') : null;
 function url(blob) { const value = URL.createObjectURL(blob); objectURLs.push(value); return value; }
 function releaseURLs() { objectURLs.forEach(value => URL.revokeObjectURL(value)); objectURLs = []; }
-function date(value, full = false) { return new Intl.DateTimeFormat('zh-CN', full ? { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: '2-digit', day: '2-digit' }).format(new Date(value)); }
+function date(value, full = false) { return new Intl.DateTimeFormat('en-US', full ? { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: '2-digit', day: '2-digit' }).format(new Date(value)); }
 function allTags() { return normalizeTags([...state.notes.flatMap(n => n.tags), ...state.drafts.flatMap(n => n.tags), ...DEFAULT_TAGS]); }
 function notify(message) { clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').classList.add('visible'); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4500); }
-function report(error) { console.error(error); notify(error?.message || '操作没有完成，请重试。'); }
-function storageFailed(error) { state.storageError = '内容未能写入浏览器。请检查可用空间或浏览器存储设置，当前页面的文字仍然保留。'; updateDraftStatus('草稿保存失败'); report(error); }
+function report(error) { console.error(error); notify(error?.message || 'The action did not complete. Please try again.'); }
+function storageFailed(error) { state.storageError = 'Content could not be saved. Check browser storage and available space. Your text is still on this page.'; updateDraftStatus('Draft could not be saved'); report(error); }
 async function refresh() { Object.assign(state, await readArchive()); }
 function changed() { return state.note && signature(state.note) !== signature(state.original); }
-function editableUnsaved() { return state.view === 'editor' && (changed() || (!state.baseUpdatedAt && hasContent(state.note))); }
+function editableUnsaved() { return ['editor','review'].includes(state.view) && (changed() || (!state.baseUpdatedAt && hasContent(state.note))); }
 
 function render() {
-  releaseURLs();
-  app.innerHTML = `<div class="shell"><aside class="sidebar">${brand}<button class="btn primary new-button" data-action="new">${icon('plus')}新建记录</button>
-    <nav class="sidebar-nav" aria-label="记录导航"><button class="nav-item ${state.view === 'home' ? 'active' : ''}" data-action="home">${icon('edit')}记录首页</button><button class="nav-item ${state.view === 'library' && state.filter === 'all' && !state.tag ? 'active' : ''}" data-action="all">${icon('grid')}全部记录<span class="count">${state.notes.length}</span></button><button class="nav-item ${state.filter === 'drafts' ? 'active' : ''}" data-action="drafts">${icon('edit')}我的草稿<span class="count">${state.drafts.length}</span></button></nav>
-    <button class="nav-item ${state.view === 'entries' ? 'active' : ''}" data-action="entries">${icon('arrow')}快捷唤醒体验</button><div class="side-label">灵感标签</div><div class="side-tags">${allTags().slice(0,10).map(t => `<button class="side-tag ${state.tag === t ? 'active' : ''}" data-action="filter-tag" data-tag="${esc(t)}"><span>#</span>${esc(t)}</button>`).join('')}</div>
-    <div class="sidebar-bottom"><button class="nav-item" data-action="sample">${icon('grid')}体验原型示例</button><button class="nav-item" data-action="help">${icon('help')}使用说明与备份</button><div class="local-label">${icon('lock')}仅保存在此浏览器</div><p class="sidebar-footnote">THOUGHT MOSAIC · WEB DEMO</p></div></aside>
-    <main class="main"><header class="mobile-header">${brand}<button class="icon-btn" data-action="help" aria-label="使用说明与备份">${icon('help')}</button></header><header class="topbar"><div class="path">我的空间<span>/</span><strong>${state.view === 'home' ? '记录首页' : ['boards','board'].includes(state.view) ? '灵感板' : state.view === 'profile' ? '我的' : state.view === 'editor' ? '快速记录' : state.view === 'saved' ? '已保存' : state.view === 'entries' ? '快捷唤醒体验' : '灵感库'}</strong></div><div class="edition"><span class="dot"></span>浏览器体验版</div></header><div class="workspace ${state.view === 'editor' ? 'editor-workspace' : ''}">${state.storageError ? `<div class="error-banner" role="alert">${esc(state.storageError)}</div>` : ''}${state.view === 'detail' ? detailMarkup(state.note, detailAttachments()) : state.view === 'home' ? homeMarkup(state.notes, state.drafts) : state.view === 'boards' ? boardsMarkup(state) : state.view === 'board' ? canvasMarkup(state) : state.view === 'profile' ? profileMarkup(state,url) : state.view === 'editor' ? editorMarkup() : state.view === 'saved' ? savedMarkup() : state.view === 'entries' ? entriesMarkup(state.entryPlan, state.entryStep, state.entryScreenshot ? url(state.entryScreenshot) : '') : libraryMarkup()}</div></main>${['editor','saved','detail'].includes(state.view) ? '' : workspaceNav(state.view)}</div>`;
+  releaseURLs(); app.onclick=null;
+  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
   if (state.view === 'profile') bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
-  if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,openNote:id=>{state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
+  if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>{state.detailReturn='board';state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
+  if(state.view==='review')$('#note-category')?.addEventListener('change',e=>{state.note.category=e.target.value;scheduleDraft();});
   if (state.view === 'library') {
     $('#search').value = state.query;
     $('#search').addEventListener('input', event => { state.query = event.target.value; state.tagOverview=false; renderCards(); });
   }
   if (state.view === 'editor') {
     $('#thought').value = state.note.text;
-    $('#thought').addEventListener('input', event => { state.note.text = event.target.value; $('#character-count').textContent = `${Array.from(state.note.text).length} 字`; updateSave(); scheduleDraft(); });
+    $('#thought').addEventListener('input', event => { state.note.text = event.target.value; $('#character-count').textContent = `${Array.from(state.note.text).length} characters`; updateSave(); scheduleDraft(); });
     bindStructuredEditor(state.note, ()=>{updateSave();scheduleDraft();});
     renderAttachments();
-    $('#note-category').addEventListener('change', event => { state.note.category = event.target.value; scheduleDraft(); });
+    $('#note-category')?.addEventListener('change', event => { state.note.category = event.target.value; scheduleDraft(); });
   }
 }
 function libraryMarkup() {
   const tags=normalizeTags(state.notes.flatMap(n=>n.tags));
-  return `${findHeader(state,tags)}${state.drafts.length?`<button class="btn compact" data-action="drafts">继续草稿 · ${state.drafts.length}</button>`:''}<div class="find-count">${state.filter==='drafts'?'我的草稿':'记录'}<span id="result-count"></span></div><div class="note-grid ${state.layout==='list'?'list-layout':'masonry-layout'}" id="note-grid">${cardsMarkup()}</div><div class="find-footer"><button class="btn" data-action="new">新增记录</button><button class="text-button" data-action="entries">快捷唤醒体验 · A1 / A2 / B / C</button><button class="text-button" data-action="sample">体验 Figma 原型示例</button></div>`;
+  return `${findHeader(state,tags)}${state.drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${state.drafts.length}</button>`:''}<span id="result-count" class="sr-only"></span><div class="note-grid ${state.layout==='list'?'list-layout':'masonry-layout'}" id="note-grid">${cardsMarkup()}</div>`;
 }
 function filteredNotes() { return filterNotes(state.filter==='drafts'?state.drafts:state.notes, {query:state.query,tag:state.tag,category:state.category,favoritesOnly:state.favoritesOnly,since:state.since}); }
 function detailAttachments() {
-  return `<div class="detail-materials">${state.note.attachments.map(a=>a.kind==='sample'?sampleArt:a.kind==='file'?`<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'附件')}">${esc(a.name||'附件')}</a>`:a.kind==='audio'?`<audio controls src="${url(a.blob)}" aria-label="语音录音"></audio>`:`<img src="${url(a.blob)}" alt="记录素材">`).join('')}</div>`;
+  return `<div class="detail-materials">${state.note.attachments.map(a=>a.kind==='sample'?sampleArt:a.kind==='file'?`<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>`:a.kind==='audio'?`<audio controls src="${url(a.blob)}" aria-label="Audio recording"></audio>`:`<img src="${url(a.blob)}" alt="Record attachment">`).join('')}</div>`;
 }
 function cardsMarkup() {
   const tags=normalizeTags(state.notes.flatMap(n=>n.tags));
   if(state.filter!=='drafts' && state.tagOverview && state.layout==='grid' && !state.query && !state.tag && !state.category && !state.favoritesOnly && !state.since && tags.length) return tagGroupsMarkup(state.notes,tags);
   const items=filteredNotes();
-  if (!items.length) return `<div class="empty"><h3>没有找到记录</h3><p>试试其他文字或筛选条件，也可以先新增一条。</p></div>`;
-  return items.map(n=>{
+  if (!items.length) return `<div class="empty"><h3>No records found</h3><p>Try a different search or add a new record.</p></div>`;
+  const cards=items.map((n,i)=>{
     const first=n.attachments.find(a=>a.kind!=='audio')||n.attachments[0];
-    const preview=first?`<div class="card-preview">${first.kind==='sample'?sampleArt:first.kind==='audio'?icon('mic'):first.kind==='file'?`<span class="file-preview">${esc(first.name||'文件附件')}</span>`:`<img src="${url(first.blob)}" alt="记录图片" loading="lazy">`}</div>`:'';
-    return `<article class="note-card"><button class="note-open" data-action="open-note" data-id="${esc(n.id)}" aria-label="打开记录：${esc(title(n))}">${preview}<div class="note-card-copy">${state.filter==='drafts'?'<span class="draft-badge">草稿 · 继续编辑</span>':''}<h3>${esc(title(n))}</h3><div class="card-tags">${n.tags.map(t=>`<span class="tiny-tag"># ${esc(t)}</span>`).join('')}</div><div class="card-meta">${date(n.createdAt,true)}</div></div></button>${state.filter==='drafts'?'':`<button class="record-star ${n.isFavorite?'is-favorite':''}" data-action="favorite" data-id="${esc(n.id)}" aria-label="${n.isFavorite?'取消收藏':'收藏记录'}">${designIcon('ActionIconStar')}</button>`}</article>`;
-  }).join('');
+    const preview=first?`<div class="card-preview">${first.kind==='sample'?sampleArt:first.kind==='audio'?icon('mic'):first.kind==='file'?`<span class="file-preview">${esc(first.name||'File attachment')}</span>`:`<img src="${url(first.blob)}" alt="RecordImage" loading="lazy">`}</div>`:'';
+    return `<article class="note-card" style="--card-height:${[238,186,148,200][i%4]}px" data-record-menu="${esc(n.id)}"><button class="note-open" data-action="open-note" data-id="${esc(n.id)}" aria-label="Open record: ${esc(title(n))}">${preview||'<div class="card-preview wireframe-placeholder"></div>'}<div class="note-card-copy">${state.filter==='drafts'?'<span class="draft-badge">Draft</span>':''}<h3>${esc(title(n))}</h3></div></button></article>`;
+  });
+  return state.layout==='list'?cards.join(''):`<div class="record-columns">${[0,1].map(col=>`<div class="masonry-column">${cards.filter((_,i)=>i%2===col).join('')}</div>`).join('')}</div>`;
 }
 function renderCards() { if (!$('#note-grid')) return; releaseURLs(); $('#note-grid').innerHTML=cardsMarkup(); $('#result-count').textContent=` / ${filteredNotes().length}`; }
 function editorMarkup() {
-  return `<div class="page-heading"><div><div class="eyebrow">CAPTURE THE MOMENT</div><h1>让想法，落在这里。</h1></div></div><div class="editor-wrap"><section class="editor-paper" aria-label="快速记录编辑器"><header class="editor-nav"><button class="icon-btn" data-action="exit" aria-label="返回灵感库">${icon('back')}</button><h1>快速记录</h1><button id="save-note" class="btn primary" data-action="save" ${hasContent(state.note) ? '' : 'disabled'}>保存</button></header><div class="editor-body">${state.note.entryMethod && ENTRY_PLANS[state.note.entryMethod] ? `<div class="entry-origin">来自方案 ${ENTRY_PLANS[state.note.entryMethod].code} · ${ENTRY_PLANS[state.note.entryMethod].title}</div>` : ''}<div id="attachments" class="attachment-list"></div><input id="note-title" class="note-title" aria-label="记录标题" placeholder="标题（可选）" value="${esc(state.note.titleText||'')}"><h2><label for="thought">想记住什么？一句话也可以。</label></h2><div class="text-box"><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="刚刚想到了什么？" aria-label="想法内容" spellcheck="false"></textarea><div class="input-footer"><span id="character-count">${Array.from(state.note.text).length} 字</span><button data-action="finish-typing">完成输入</button><button id="record-audio" data-action="record">${icon('mic')}语音</button></div><div id="recording-area"></div></div>${structuredEditor(state.note)}<div class="material-actions"><button class="btn" data-action="more-materials">${designIcon('EditorKeyboardIconPlus')}更多素材</button><button class="btn" data-action="camera">${icon('camera')}拍照</button><button class="btn" data-action="add-image">${icon('image')}添加图片</button></div>${categoryPicker(state.note)}<div class="tag-section"><h3>标签 <span>（可选）</span></h3><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div></div><div class="editor-foot"><span>${date(state.note.createdAt, true)}</span><span id="draft-status" role="status">${state.drafts.some(n => n.id === state.note.id) ? '已恢复草稿' : '随时记下，不用着急'}</span></div>${state.baseUpdatedAt ? `<button class="btn ghost compact danger" data-action="delete">${icon('trash')}删除这条记录</button>` : ''}</div></section><aside class="editor-aside"><div class="eyebrow">A LITTLE SPACE FOR YOU</div><h2>想法还很零散，<br>也没关系。</h2><p>留下当时的画面、声音和心情。<br>将来的某一天，它们也许会连成新的灵感。</p><div class="aside-line"></div><div class="shortcut"><kbd>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter</kbd>保存记录</div><p>图片可以拖进来，也可以直接粘贴。编辑会自动保留为草稿。</p></aside></div>`;
+  return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>New record</h1><button id="save-note" class="btn primary" data-action="review" ${hasContent(state.note)?'':'disabled'}>Save</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
 }
-function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}添加标签</button>`; }
+function reviewMarkup() {
+ return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>New record</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div>${categoryPicker(state.note)}</section></section>`;
+}
+function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}Add tag</button>`; }
 function renderAttachments() {
   const list = $('#attachments'); if (!list) return;
   releaseURLs();
-  list.innerHTML = state.note.attachments.map((a, i) => `<div class="attachment"><div class="attachment-head"><span class="chip">${icon('check')}${a.kind === 'file' ? '文件' : a.kind === 'drawing' ? '手绘' : a.kind === 'audio' ? '语音' : a.kind === 'screenshot' || a.kind === 'sample' && a.label !== '照片' ? '截图' : '图片'}</span><button class="icon-btn" data-action="remove-attachment" data-id="${esc(a.id)}" aria-label="移除第 ${i + 1} 份素材">${icon('close')}</button></div>${a.kind === 'sample' ? sampleArt : a.kind === 'file' ? `<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'附件')}">${esc(a.name||'附件')}</a>` : a.kind === 'audio' ? `<audio controls preload="metadata" src="${url(a.blob)}" aria-label="语音录音 ${i + 1}"></audio>` : `<img src="${url(a.blob)}" alt="添加的图片 ${i + 1}">`}</div>`).join('');
+  list.innerHTML = state.note.attachments.map((a, i) => `<div class="attachment"><div class="attachment-head"><span class="chip">${icon('check')}${a.kind === 'file' ? 'Files' : a.kind === 'drawing' ? 'Sketch' : a.kind === 'audio' ? 'Audio' : a.kind === 'screenshot' || a.kind === 'sample' && a.label !== 'Photos' ? 'Screenshot' : 'Image'}</span><button class="icon-btn" data-action="remove-attachment" data-id="${esc(a.id)}" aria-label="Remove attachment ${i + 1}">${icon('close')}</button></div>${a.kind === 'sample' ? sampleArt : a.kind === 'file' ? `<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>` : a.kind === 'audio' ? `<audio controls preload="metadata" src="${url(a.blob)}" aria-label="Audio recording ${i + 1}"></audio>` : `<img src="${url(a.blob)}" alt="Added image ${i + 1}">`}</div>`).join('');
 }
-function savedMarkup() { const n = state.note; return `<section class="saved-view"><div class="check-circle">${icon('check')}</div><div class="eyebrow">ONE MORE PIECE OF INSPIRATION</div><h1>已保存</h1><p>这个小小的念头，已经被好好留下。</p><div class="saved-summary"><strong>本次保存内容</strong>${[n.text.trim() ? '想法文字' : '', n.attachments.length ? `${n.attachments.length} 份素材` : '', n.tags.length ? `${n.tags.length} 个标签` : ''].filter(Boolean).join('、')}<div class="saved-title">${esc(title(n))}</div></div><button class="btn primary" data-action="done">完成，回到灵感库 ${icon('arrow')}</button><button class="btn" data-action="new">继续记录</button><p class="storage-copy">已保存在此浏览器。其他设备上的记录互相独立。</p>${state.note.entryMethod && ENTRY_PLANS[state.note.entryMethod] ? `<div class="entry-saved-actions"><p>方案 ${ENTRY_PLANS[state.note.entryMethod].code} 已完成：唤醒 → 记录 → 保存</p><button class="btn" data-action="next-entry">体验下一种入口 →</button><button class="btn ghost" data-action="entries">返回方案选择</button></div>` : ''}</section>`; }
 function updateSave() { const button = $('#save-note'); if (button) button.disabled = !hasContent(state.note) || state.busy || state.recording; }
 function updateDraftStatus(text) { if ($('#draft-status')) $('#draft-status').textContent = text; }
 function scheduleDraft() {
-  clearTimeout(draftTimer); pendingDraft = true; updateDraftStatus('正在保留…');
+  clearTimeout(draftTimer); pendingDraft = true; updateDraftStatus('Saving draft…');
   draftTimer = setTimeout(() => { persistDraft().catch(storageFailed); }, 350);
 }
 function persistDraft() {
   clearTimeout(draftTimer);
-  if (state.view !== 'editor') return draftQueue;
+  if (!['editor','review'].includes(state.view)) return draftQueue;
   const snapshot = structuredClone(state.note), base = state.baseUpdatedAt;
   const shouldStore = hasContent(snapshot) && (changed() || !base);
   const queued = draftQueue.catch(() => {}).then(() => shouldStore ? putDraft(snapshot, base) : removeDraft(snapshot.id));
   draftQueue = queued;
-  return queued.then(() => { if (draftQueue === queued) { pendingDraft = false; updateDraftStatus(shouldStore ? '草稿已保留' : '尚无未保存内容'); } });
+  return queued.then(() => { if (draftQueue === queued) { pendingDraft = false; updateDraftStatus(shouldStore ? 'Draft saved' : 'No unsaved changes'); } });
 }
 async function openEditor(note = newNote(), base = null) {
+  state.captureBoard=null;
+  if(!['editor','review'].includes(state.view)){state.editorReturn=state.view;state.editorReturnNote=state.view==='detail'?state.note?.id:null;}
   state.note = structuredClone(note); state.original = structuredClone(state.notes.find(n => n.id === note.id) || (base ? note : newNote())); state.baseUpdatedAt = base; state.view = 'editor'; state.busy = false;
   render(); window.scrollTo(0, 0);
 }
@@ -121,16 +123,17 @@ function openDialog(content, { className = '', cleanup = null } = {}) {
   dialog.className = className; dialog.innerHTML = content; dialogCleanup = cleanup; dialog.showModal();
 }
 function closeDialog() { if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; } dialog.close(); dialog.innerHTML = ''; if (dialogReturnFocus?.isConnected) dialogReturnFocus.focus({ preventScroll: true }); }
-function dialogHeader(text) { return `<div class="dialog-header"><h2 id="dialog-title">${esc(text)}</h2><button class="icon-btn" data-dialog="close" aria-label="关闭">${icon('close')}</button></div>`; }
+function dialogHeader(text) { return `<div class="dialog-header"><h2 id="dialog-title">${esc(text)}</h2><button class="icon-btn" data-dialog="close" aria-label="Close">${icon('close')}</button></div>`; }
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
 dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); });
-async function requestExit(next = () => goLibrary('all')) {
-  if (state.busy) { notify('正在处理素材，请稍等一下。'); return; }
+async function returnFromEditor(){await refresh();state.view=state.editorReturn||'home';if(state.view==='detail')state.note=structuredClone(state.notes.find(n=>n.id===state.editorReturnNote));if(state.view==='detail'&&!state.note)state.view='library';render();}
+async function requestExit(next = returnFromEditor) {
+  if (state.busy) { notify('Processing an attachment. Please wait.'); return; }
   if (state.recording) await stopRecording();
   audioRequest++; resetRecordButton();
   if (!editableUnsaved()) { if (state.view === 'editor') { clearTimeout(draftTimer); await draftQueue; } await next(); return; }
   const active = document.activeElement; active?.blur();
-  openDialog(`${dialogHeader('有未保存内容')}<div class="dialog-body"><p>你想怎么处理这次记录？<br>保留草稿，下次可以接着写。</p><div class="dialog-buttons"><button class="btn primary" id="keep-draft">保留草稿</button><button class="btn danger" id="discard-draft">${state.baseUpdatedAt ? '放弃修改' : '放弃记录'}</button><button class="btn" id="continue-edit">继续编辑</button></div></div>`);
+  openDialog(`${dialogHeader('Unsaved changes')}<div class="dialog-body"><p>What would you like to do with this record?<br>Keep a draft to continue later.</p><div class="dialog-buttons"><button class="btn primary" id="keep-draft">Keep draft</button><button class="btn danger" id="discard-draft">${state.baseUpdatedAt ? 'Discard changes' : 'Discard record'}</button><button class="btn" id="continue-edit">Keep editing</button></div></div>`);
   $('#continue-edit').onclick = () => { closeDialog(); if (active?.isConnected) active.focus({ preventScroll: true }); };
   $('#keep-draft').onclick = async () => {
     try { await persistDraft(); closeDialog(); await next(); } catch (e) { storageFailed(e); }
@@ -140,25 +143,26 @@ async function requestExit(next = () => goLibrary('all')) {
   };
 }
 async function save() {
-  if (state.view !== 'editor' || !hasContent(state.note) || state.busy || state.recording) return;
-  state.busy = true; updateSave(); $('#save-note').textContent = '保存中…';
+  if (state.view !== 'review' || !hasContent(state.note) || state.busy || state.recording) return;
+  state.busy = true; updateSave(); $('#save-note').textContent = 'Saving…';
   try {
     clearTimeout(draftTimer); await draftQueue.catch(() => {});
     const saved = await saveNote(state.note, state.baseUpdatedAt);
-    pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt; state.view = 'saved';
-    await refresh(); channel?.postMessage('changed'); render(); window.scrollTo(0, 0);
-  } catch (e) { report(e); updateDraftStatus('保存未完成，内容仍在'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').textContent = '保存'; }
+    if(state.captureBoard)await changeBoard(state.captureBoard,b=>addBoardCard(b,saved.id));
+    pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt; state.view = state.captureBoard?'board':'home';state.captureBoard=null;
+    await refresh(); channel?.postMessage('changed'); render(); notify('Saved successfully'); window.scrollTo(0, 0);
+  } catch (e) { report(e); updateDraftStatus('Not saved. Your content is still here.'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').textContent = 'Save'; }
 }
 
 function openTags() {
   let chosen = [...state.note.tags];
-  openDialog(`${dialogHeader('添加标签')}<div class="dialog-body"><input class="tag-search" id="tag-search" placeholder="搜索或创建标签" aria-label="搜索或创建标签" autocomplete="off" maxlength="48"><div class="dialog-scroll"><p class="dialog-label">最近使用</p><div class="tag-options" id="tag-options"></div><div id="create-tag-area"></div></div><button class="btn primary tag-confirm" id="confirm-tags">完成</button></div>`, { className: 'tag-dialog' });
+  openDialog(`${dialogHeader('Tags')}<div class="dialog-body"><input class="tag-search" id="tag-search" placeholder="Search or create tags" aria-label="Search or create tags" autocomplete="off" maxlength="48"><div class="dialog-scroll"><p class="dialog-label">Recent tags</p><div class="tag-options" id="tag-options"></div><div id="create-tag-area"></div></div><button class="btn primary tag-confirm" id="confirm-tags">Done</button></div>`, { className: 'tag-dialog' });
   const input = $('#tag-search');
   function draw() {
     const query = normalizeTags([input.value])[0] || '';
     const candidates = normalizeTags([...chosen, ...allTags()]).filter(t => t.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-    $('#tag-options').innerHTML = candidates.map(t => `<button class="chip ${chosen.includes(t) ? 'selected' : ''}" data-tag-option="${esc(t)}" aria-pressed="${chosen.includes(t)}">${chosen.includes(t) ? icon('check') : ''}${esc(t)}</button>`).join('') || '<p class="dialog-label">没有匹配的标签，可以创建一个。</p>';
-    $('#create-tag-area').innerHTML = query && !candidates.some(t => t.toLocaleLowerCase() === query.toLocaleLowerCase()) ? `<button class="btn create-tag" id="create-tag">${icon('plus')}创建“${esc(query)}”</button>` : '';
+    $('#tag-options').innerHTML = candidates.map(t => `<button class="chip ${chosen.includes(t) ? 'selected' : ''}" data-tag-option="${esc(t)}" aria-pressed="${chosen.includes(t)}">${chosen.includes(t) ? icon('check') : ''}${esc(t)}</button>`).join('') || '<p class="dialog-label">No matching tags. Create a new one.</p>';
+    $('#create-tag-area').innerHTML = query && !candidates.some(t => t.toLocaleLowerCase() === query.toLocaleLowerCase()) ? `<button class="btn create-tag" id="create-tag">${icon('plus')}Create “${esc(query)}”</button>` : '';
     $('#tag-options').onclick = event => { const button = event.target.closest('[data-tag-option]'); if (!button) return; const tag = button.dataset.tagOption; chosen = chosen.includes(tag) ? chosen.filter(t => t !== tag) : [...chosen, tag]; draw(); };
     if ($('#create-tag')) $('#create-tag').onclick = create;
   }
@@ -169,8 +173,8 @@ function openTags() {
   draw();
 }
 async function imageAttachment(file) {
-  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)) throw new Error('请选择 JPG、PNG、WebP、GIF 或 AVIF 图片。HEIC 请先转换为 JPG。');
-  if (file.size > 20 * 1024 * 1024) throw new Error('单张图片请小于 20 MB。');
+  if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)) throw new Error('Choose a JPG, PNG, WebP, GIF or AVIF image. Convert HEIC images to JPG first.');
+  if (file.size > 20 * 1024 * 1024) throw new Error('Choose an image under 20 MB.');
   const source = URL.createObjectURL(file), img = new Image();
   try {
     img.src = source; await img.decode();
@@ -178,20 +182,20 @@ async function imageAttachment(file) {
     const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .86));
-    if (!blob) throw new Error('图片处理失败，请换一张重试。');
+    if (!blob) throw new Error('Image processing failed. Please try a different image.');
     return { id: crypto.randomUUID(), kind: 'image', name: file.name || 'photo.jpg', blob };
   } finally { URL.revokeObjectURL(source); }
 }
 async function addImages(files) {
   if (state.view !== 'editor' || state.busy) return;
   const values = Array.from(files); if (!values.length) return;
-  if (state.note.attachments.length + values.length > 12) { notify('每条记录最多添加 12 份素材。'); return; }
-  state.busy = true; updateSave(); updateDraftStatus('正在处理图片…');
+  if (state.note.attachments.length + values.length > 12) { notify('A record can contain up to 12 attachments.'); return; }
+  state.busy = true; updateSave(); updateDraftStatus('Processing image…');
   let added = 0;
   try {
     for (const file of values) { state.note.attachments.push(await imageAttachment(file)); added++; }
   } catch (e) { report(e); } finally {
-    state.busy = false; updateSave(); renderAttachments(); if (added) { scheduleDraft(); notify(`已添加 ${added} 张图片`); } else updateDraftStatus('可以继续编辑');
+    state.busy = false; updateSave(); renderAttachments(); if (added) { scheduleDraft(); notify(`Added ${added} images`); } else updateDraftStatus('Ready to keep editing');
   }
 }
 $('#image-picker').addEventListener('change', async event => { await addImages(event.target.files); event.target.value = ''; });
@@ -208,18 +212,18 @@ async function openCamera() {
   audioRequest++; resetRecordButton();
   const token = ++cameraRequest;
   function cleanup() { cameraRequest++; cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null; }
-  openDialog(`${dialogHeader('拍照记录')}<div class="dialog-body"><video class="camera-video" id="camera-video" autoplay muted playsinline></video><p class="camera-status" id="camera-status">正在打开相机，请允许浏览器使用摄像头。</p><button class="btn primary tag-confirm" id="take-photo" disabled>拍下这一刻</button><button class="btn tag-confirm" id="camera-upload">从设备添加图片</button></div>`, { cleanup });
+  openDialog(`${dialogHeader('Camera capture')}<div class="dialog-body"><video class="camera-video" id="camera-video" autoplay muted playsinline></video><p class="camera-status" id="camera-status">Opening the camera. Allow camera access to continue.</p><button class="btn primary tag-confirm" id="take-photo" disabled>Take photo</button><button class="btn tag-confirm" id="camera-upload">Choose from Photos</button></div>`, { cleanup });
   $('#camera-upload').onclick = () => { closeDialog(); $('#image-picker').click(); };
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('当前浏览器不支持相机。可以从设备添加图片。');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera is unavailable in this browser. Choose a photo from your device.');
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
     if (cameraRequest !== token || !dialog.open) { stream.getTracks().forEach(track => track.stop()); return; }
     cameraStream = stream; const video = $('#camera-video'); video.srcObject = stream;
     await video.play();
     if (cameraRequest !== token) return;
-    $('#camera-status').textContent = '准备好了。'; $('#take-photo').disabled = false;
+    $('#camera-status').textContent = 'Ready.'; $('#take-photo').disabled = false;
     $('#take-photo').onclick = async () => {
-      if (!video.videoWidth) { notify('相机画面还没准备好，请稍等。'); return; }
+      if (!video.videoWidth) { notify('The camera is not ready yet. Please wait.'); return; }
       const canvas = document.createElement('canvas'); canvas.width = video.videoWidth; canvas.height = video.videoHeight; canvas.getContext('2d').drawImage(video, 0, 0);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .9));
       if (cameraRequest !== token) return;
@@ -228,15 +232,15 @@ async function openCamera() {
   } catch (error) {
     if (cameraRequest !== token) return;
     cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
-    $('#camera-status').textContent = error.name === 'NotAllowedError' ? '相机权限未开启。可在地址栏的网站设置中允许，或直接添加图片。' : '没有可用的相机。请检查摄像头连接，或从设备添加图片。';
+    $('#camera-status').textContent = error.name === 'NotAllowedError' ? 'Camera permission is off. Allow it in browser settings or choose a photo.' : 'No camera is available. Check the connection or choose a photo.';
   }
 }
 async function startRecording() {
   if (state.busy || state.recording) return;
-  if (state.note.attachments.length >= 12) { notify('每条记录最多添加 12 份素材。'); return; }
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { notify('此浏览器不支持录音，请使用新版 Edge、Chrome 或 Safari。'); return; }
+  if (state.note.attachments.length >= 12) { notify('A record can contain up to 12 attachments.'); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { notify('Recording is unavailable. Try an up-to-date Edge, Chrome or Safari browser.'); return; }
   const token = ++audioRequest, noteID = state.note.id;
-  $('#record-audio').disabled = true; $('#record-audio').textContent = '等待麦克风权限…';
+  $('#record-audio').disabled = true; $('#record-audio').textContent = 'Waiting for microphone permission…';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (token !== audioRequest || state.view !== 'editor' || state.note.id !== noteID) { stream.getTracks().forEach(track => track.stop()); return; }
@@ -255,46 +259,41 @@ async function startRecording() {
         }
         recorder = null; if ($('#recording-area')) $('#recording-area').innerHTML = ''; resetRecordButton(); updateSave(); resolve();
       };
-      recorder.onerror = () => { notify('录音发生中断，已录到的部分会尽量保留。'); if (recorder?.state === 'recording') recorder.stop(); };
+      recorder.onerror = () => { notify('Recording was interrupted. Captured audio will be kept where possible.'); if (recorder?.state === 'recording') recorder.stop(); };
     });
     recorder.start(500); updateSave();
-    $('#recording-area').innerHTML = `<div class="recording"><span class="recording-time"><span class="recording-dot"></span>录音中 <span id="record-timer">00:00</span></span><button data-action="stop-recording">停止录音</button></div>`;
+    $('#recording-area').innerHTML = `<div class="recording"><span class="recording-time"><span class="recording-dot"></span>Recording <span id="record-timer">00:00</span></span><button data-action="stop-recording">Stop recording</button></div>`;
     recordingInterval = setInterval(() => {
       const secs = Math.floor((Date.now() - recordingStart) / 1000);
       if ($('#record-timer')) $('#record-timer').textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
-      if (secs >= 300) { stopRecording(); notify('已录满 5 分钟，声音已加入记录。'); }
+      if (secs >= 300) { stopRecording(); notify('The five-minute limit was reached. Audio was added to the record.'); }
     }, 250);
   } catch (error) {
     audioStream?.getTracks().forEach(track => track.stop()); audioStream = null; state.recording = false;
-    if (token === audioRequest) { resetRecordButton(); notify(error.name === 'NotAllowedError' ? '麦克风权限未开启。可在地址栏的网站设置中允许后重试。' : '没有可用的麦克风，请检查设备后重试。'); }
+    if (token === audioRequest) { resetRecordButton(); notify(error.name === 'NotAllowedError' ? 'Microphone permission is off. Allow it in browser settings and try again.' : 'No microphone is available. Check your device and try again.'); }
   }
 }
-function resetRecordButton() { if ($('#record-audio')) { $('#record-audio').disabled = false; $('#record-audio').innerHTML = `${icon('mic')}语音`; } }
+function resetRecordButton() { if ($('#record-audio')) { $('#record-audio').disabled = false; $('#record-audio').innerHTML = `${icon('mic')}Audio`; } }
 async function stopRecording() { if (recorder?.state === 'recording') { recorder.stop(); await recordingPromise; } }
 
-function showHelp() {
-  openDialog(`${dialogHeader('随手记录，安心留下')}<div class="dialog-body"><div class="dialog-scroll"><div class="help-row"><strong>Windows、Mac 和手机都可以</strong>用浏览器打开即可，建议使用新版 Edge、Chrome 或 Safari。保存快捷键为 Ctrl / ⌘ + Enter。</div><div class="help-row"><strong>记录保存在当前浏览器</strong>文字、图片和声音不会上传。不同设备、浏览器的记录互相独立；清除网站数据或无痕窗口关闭后可能丢失，请及时导出备份。</div><div class="help-row"><strong>图片与录音</strong>支持选择、拖入和粘贴图片。相机与麦克风需要浏览器授权；录音保留声音，不自动转成文字。</div><div class="help-row"><strong>这是一个可操作的 Demo</strong>保留 Figma 的记录、标签、草稿和保存流程。“快捷唤醒体验”包含 A1 截图、A2 拍照组件、B 轻点背面两下和 C 直接打开的完整原型流程；场景模拟不会修改系统界面或监听其他 App。</div></div><div class="dialog-buttons" style="margin-top:18px"><button class="btn primary" id="export-backup">${icon('download')}导出记录与草稿</button><button class="btn" id="import-backup">${icon('upload')}导入备份</button></div></div>`);
-  $('#export-backup').onclick = () => exportBackup().catch(report);
-  $('#import-backup').onclick = () => $('#backup-picker').click();
-}
-async function blobToData(blob) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); }); }
+function showHelp(){openDialog(`${dialogHeader('About this demo')}<div class="dialog-body"><p>Thought Mosaic is a local wireframe demo. Records stay in this browser. Export a backup from Profile → Data and privacy before clearing site data.</p><p>AI links are a local shared-tag demonstration. Cloud sync is not connected.</p><button class="btn" data-dialog="close">Done</button></div>`);}
 async function exportBackup() {
   if (state.recording) await stopRecording();
   if (state.view === 'editor') await persistDraft();
   const archive = await readArchive();
   const blob = new Blob([await encodeBackup(archive)], {type:'application/json'});
-  const href = URL.createObjectURL(blob), link = document.createElement('a'); link.href = href; link.download = `thought-mosaic-${new Date().toISOString().slice(0,10)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(href), 1000); notify('备份已导出，包含记录、素材、灵感板和本地资料。');
+  const href = URL.createObjectURL(blob), link = document.createElement('a'); link.href = href; link.download = `thought-mosaic-${new Date().toISOString().slice(0,10)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(href), 1000); notify('Backup exported with records, attachments, boards and profile details.');
 }
 $('#backup-picker').addEventListener('change', async event => {
   const file = event.target.files[0]; event.target.value = ''; if (!file) return;
   try {
-    if (file.size > 100 * 1024 * 1024) throw new Error('备份文件过大，请选择小于 100 MB 的文件。');
+    if (file.size > 100 * 1024 * 1024) throw new Error('Choose a backup file under 100 MB.');
     const backup = decodeBackup(await file.text());
     if (state.view === 'editor') await persistDraft();
-    openDialog(`${dialogHeader('导入为独立副本？')}<div class="dialog-body"><p>${backup.notes.length} 条记录（含草稿和最近删除）、${backup.boards.length} 个灵感板。不会覆盖现有记录；已设置的个人资料继续保留。</p><button class="btn primary" id="confirm-import">导入备份</button><button class="btn" data-dialog="close">取消</button></div>`);
-    $('#confirm-import').onclick=async()=>{try{await importWorkspace(backup);closeDialog();await refresh();if(state.view!=='editor')render();channel?.postMessage('changed');notify('备份已导入为独立副本。');}catch(error){report(error);}};
+    openDialog(`${dialogHeader('Import as separate copies？')}<div class="dialog-body"><p>${backup.notes.length}  records (including drafts and recently deleted)、${backup.boards.length}  boards. Existing records and profile details will be kept.</p><button class="btn primary" id="confirm-import">Import backup</button><button class="btn" data-dialog="close">Cancel</button></div>`);
+    $('#confirm-import').onclick=async()=>{try{await importWorkspace(backup);closeDialog();await refresh();if(state.view!=='editor')render();channel?.postMessage('changed');notify('Backup imported as separate copies.');}catch(error){report(error);}};
 
-  } catch (error) { report(error instanceof SyntaxError ? new Error('备份文件无法读取，请选择完整的 JSON 备份。') : error); }
+  } catch (error) { report(error instanceof SyntaxError ? new Error('Could not read the backup. Choose a complete JSON backup file.') : error); }
 });
 
 app.addEventListener('click', async event => {
@@ -307,7 +306,9 @@ app.addEventListener('click', async event => {
       case 'find-filter': showFindFilter(); break;
       case 'clear-find-filters': state.favoritesOnly=false;state.since=null;state.category='';state.tag='';state.query='';state.tagOverview=false;render();renderCards();break;
       case 'find-layout': state.layout=button.dataset.layout; state.tagOverview=false; render();renderCards();break;
-      case 'find-all-tags': state.tag='';state.tagOverview=true;render();renderCards();break;
+      case 'find-all-tags': state.tagMenu=!state.tagMenu;render();break;
+      case 'close-tag-menu': state.tagMenu=false;render();break;
+      case 'select-tag-menu': state.tag=button.dataset.tag;state.tagOverview=!state.tag;state.tagMenu=false;render();renderCards();break;
       case 'show-all-records': state.tagOverview=false;render();renderCards();break;
       case 'favorite': {
         const note=state.notes.find(n=>n.id===button.dataset.id); if(!note) break;
@@ -320,24 +321,27 @@ app.addEventListener('click', async event => {
       case 'entries': await requestExit(() => openEntries()); break;
       case 'next-entry': { const next = ENTRY_ORDER[(ENTRY_ORDER.indexOf(state.note.entryMethod) + 1) % ENTRY_ORDER.length]; await openEntries(next); break; }
       case 'home': await requestExit(async () => { await refresh(); state.view = 'home'; render(); window.scrollTo(0,0); }); break;
-      case 'tab': await requestExit(async () => { await refresh(); if (button.dataset.view==='library') await goLibrary('all'); else { state.view=button.dataset.view; render(); window.scrollTo(0,0); } }); break;
+      case 'tab': await requestExit(async () => { await refresh(); if (button.dataset.view==='library') {await goLibrary('all');state.tagOverview=true;render();} else { state.view=button.dataset.view; render(); window.scrollTo(0,0); } }); break;
       case 'category': await requestExit(() => goLibrary('all', '', button.dataset.category)); break;
       case 'new-category': await requestExit(() => openEditor({...newNote(),category:state.category || 'daily'})); break;
       case 'done': case 'all': await requestExit(() => goLibrary('all')); break;
       case 'drafts': await requestExit(() => goLibrary('drafts')); break;
-      case 'filter-tag': await requestExit(() => goLibrary('all', button.dataset.tag)); break;
+      case 'filter-tag': state.tagMenu=false; await requestExit(() => goLibrary('all', button.dataset.tag)); break;
       case 'new': await requestExit(() => openEditor()); break;
       case 'capture-new': await requestExit(async () => { await openEditor(); await openCamera(); }); break;
-      case 'sample': await requestExit(async () => { const note = newNote(); note.text = '两个人的手势很自然，想用在下一张人物画里。'; note.tags = ['街头观察', '绘画参考']; note.attachments = [{ id: crypto.randomUUID(), kind: 'sample' }]; await openEditor(note); scheduleDraft(); }); break;
+      case 'sample': await requestExit(async () => { const note = newNote(); note.text = 'Their gestures feel so natural. I want to use them in my next figure drawing.'; note.tags = ['Street observation', 'Drawing reference']; note.attachments = [{ id: crypto.randomUUID(), kind: 'sample' }]; await openEditor(note); scheduleDraft(); }); break;
       case 'open-note': {
         const n = (state.filter === 'drafts' ? state.drafts : state.notes).find(n => n.id === button.dataset.id);
         const draft = state.drafts.find(d => d.id === n.id);
         if (state.filter === 'drafts') await openEditor(n,n.baseUpdatedAt);
-        else if (!draft) { state.note=structuredClone(n); state.view='detail'; render(); window.scrollTo(0,0); }
-        else { await openEditor(draft, draft.baseUpdatedAt); notify('这条记录有未完成修改，已为你恢复草稿。'); }
+        else if (!draft) { state.detailReturn=state.view;state.note=structuredClone(n); state.view='detail'; render(); window.scrollTo(0,0); }
+        else { await openEditor(draft, draft.baseUpdatedAt); notify('Unsaved edits were restored from a draft.'); }
         break;
       }
       case 'exit': await requestExit(); break;
+      case 'review': if(hasContent(state.note)&&!state.busy&&!state.recording){await persistDraft();state.view='review';render();} break;
+      case 'review-back': state.view='editor';render();break;
+      case 'detail-back': state.view=state.detailReturn||'library';render();break;
       case 'save': await save(); break;
       case 'finish-typing': $('#thought').blur(); button.focus(); break;
       case 'tags': openTags(); break;
@@ -348,9 +352,9 @@ app.addEventListener('click', async event => {
       case 'camera': await openCamera(); break;
       case 'help': showHelp(); break;
       case 'delete': {
-        if (state.busy) { notify('正在处理素材，请稍等一下。'); break; }
-        openDialog(`${dialogHeader('删除这条记录？')}<div class="dialog-body"><p>这条记录将移到“我的 → 最近删除”，30 天内可以恢复。</p><div class="dialog-buttons"><button class="btn danger" id="confirm-delete">删除记录</button><button class="btn" data-dialog="close">取消</button></div></div>`);
-        $('#confirm-delete').onclick = async () => { try { clearTimeout(draftTimer); if (state.recording) await stopRecording(); clearTimeout(draftTimer); await draftQueue; await deleteNote(state.note.id); pendingDraft = false; closeDialog(); await goLibrary('all'); channel?.postMessage('changed'); notify('记录已删除'); } catch (e) { report(e); } };
+        if (state.busy) { notify('Processing an attachment. Please wait.'); break; }
+        openDialog(`${dialogHeader('Delete record？')}<div class="dialog-body"><p>This record will move to Profile → Recently deleted, where it can be restored for 30 days.</p><div class="dialog-buttons"><button class="btn danger" id="confirm-delete">Delete record</button><button class="btn" data-dialog="close">Cancel</button></div></div>`);
+        $('#confirm-delete').onclick = async () => { try { clearTimeout(draftTimer); if (state.recording) await stopRecording(); clearTimeout(draftTimer); await draftQueue; await deleteNote(state.note.id); pendingDraft = false; closeDialog(); await goLibrary('all'); channel?.postMessage('changed'); notify('Record deleted'); } catch (e) { report(e); } };
         break;
       }
     }
@@ -364,10 +368,10 @@ async function openEntries(plan = state.entryPlan) {
 async function enterFromPlan(plan, realCamera = false) {
   const note = newNote(); note.entryMethod = plan;
   if (plan === 'a1') {
-    if (!state.entryScreenshot) throw new Error('请先模拟截图，再开始记录。');
-    note.attachments = [{ id: crypto.randomUUID(), kind: 'screenshot', name: '原型截图.png', blob: state.entryScreenshot }];
+    if (!state.entryScreenshot) throw new Error('Simulate a screenshot before opening a record.');
+    note.attachments = [{ id: crypto.randomUUID(), kind: 'screenshot', name: 'prototype-screenshot.png', blob: state.entryScreenshot }];
   }
-  if (plan === 'a2' && !realCamera) note.attachments = [{ id: crypto.randomUUID(), kind: 'sample', label: '照片' }];
+  if (plan === 'a2' && !realCamera) note.attachments = [{ id: crypto.randomUUID(), kind: 'sample', label: 'Photos' }];
   await openEditor(note); if (hasContent(note)) scheduleDraft();
   if (realCamera) await openCamera();
 }
@@ -395,53 +399,62 @@ app.addEventListener('click', async event => {
 
 document.addEventListener('keydown', event => {
   if (event.isComposing || dialog.open) return;
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && state.view === 'editor') { event.preventDefault(); save(); }
-  if (event.key === 'Escape' && state.view === 'editor') { event.preventDefault(); requestExit().catch(report); }
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && ['editor','review'].includes(state.view)) { event.preventDefault(); if(state.view==='review')save();else if(hasContent(state.note)&&!state.busy&&!state.recording)persistDraft().then(()=>{state.view='review';render();}).catch(report); }
+  if (event.key === 'Escape' && ['editor','review'].includes(state.view)) { event.preventDefault(); requestExit().catch(report); }
 });
 window.addEventListener('beforeunload', event => { if (pendingDraft || state.busy || state.recording) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state.view === 'editor') { stopRecording().then(() => persistDraft()).catch(storageFailed); } });
 window.addEventListener('pagehide', () => { audioRequest++; cameraRequest++; audioStream?.getTracks().forEach(t => t.stop()); cameraStream?.getTracks().forEach(t => t.stop()); });
 if (channel) channel.onmessage = async () => { if (state.view === 'library') { await refresh(); render(); renderCards(); } };
-try { await refresh(); const entry = new URL(location.href).searchParams.get('entry'); if (ENTRY_PLANS[entry]) await openEntries(entry); else { render(); renderCards(); } } catch (error) { state.storageError = '浏览器存储不可用。请允许网站保存本地数据，再重新打开页面。'; render(); report(error); }
+try { await seedWireframeExamples(); await refresh(); const entry = new URL(location.href).searchParams.get('entry'); if (ENTRY_PLANS[entry]) await openEntries(entry); else { render(); renderCards(); } } catch (error) { state.storageError = 'Browser storage is unavailable. Allow this site to save local data and reopen it.'; render(); report(error); }
 
 function showFindFilter() {
-  openDialog(`${dialogHeader('筛选记录')}<form class="dialog-body" id="find-filter-form"><label class="filter-check"><input name="favorites" type="checkbox" ${state.favoritesOnly?'checked':''}>只看收藏</label><label class="category-picker">分类<select name="category"><option value="">全部分类</option>${CATEGORIES.map(c=>`<option value="${c.id}" ${state.category===c.id?'selected':''}>${c.title}</option>`).join('')}</select></label><label class="filter-check"><input name="recent" type="checkbox" ${state.since?'checked':''}>最近 7 天</label><button class="btn primary" type="submit">应用筛选</button></form>`);
+  openDialog(`${dialogHeader('Filter records')}<form class="dialog-body" id="find-filter-form"><label class="filter-check"><input name="favorites" type="checkbox" ${state.favoritesOnly?'checked':''}>Favorites only</label><label class="category-picker">Category<select name="category"><option value="">All categories</option>${CATEGORIES.map(c=>`<option value="${c.id}" ${state.category===c.id?'selected':''}>${c.title}</option>`).join('')}</select></label><label class="filter-check"><input name="recent" type="checkbox" ${state.since?'checked':''}>Last 7 days</label><button class="btn primary" type="submit">Apply filters</button></form>`);
   $('#find-filter-form').onsubmit=event=>{event.preventDefault();const data=new FormData(event.currentTarget);state.favoritesOnly=data.has('favorites');state.category=data.get('category');state.since=data.has('recent')?new Date(Date.now()-7*86400000).toISOString():null;state.tagOverview=false;closeDialog();render();renderCards();};
 }
 function openDetailTags() {
   const note=state.notes.find(n=>n.id===state.note.id);
-  openDialog(`${dialogHeader('修改标签')}<form class="dialog-body" id="detail-tags-form"><p>用逗号分隔多个标签。</p><input class="tag-search" name="tags" aria-label="记录标签" value="${esc(note.tags.join(', '))}"><button class="btn primary" type="submit">保存标签</button></form>`);
+  openDialog(`${dialogHeader('Edit tags')}<form class="dialog-body" id="detail-tags-form"><p>Separate tags with commas.</p><input class="tag-search" name="tags" aria-label="RecordTags" value="${esc(note.tags.join(', '))}"><button class="btn primary" type="submit">Save tags</button></form>`);
   $('#detail-tags-form').onsubmit=async event=>{event.preventDefault();try{const tags=new FormData(event.currentTarget).get('tags').split(/[,，]/);await updateNoteMetadata(note.id,{tags});await refresh();state.note=structuredClone(state.notes.find(n=>n.id===note.id));closeDialog();render();channel?.postMessage('changed');}catch(error){report(error);}};
 }
 
 function showMaterials() {
-  if (state.busy || state.recording) { notify('请先完成当前素材处理或录音。'); return; }
+  if (state.busy || state.recording) { notify('Finish processing or recording before continuing.'); return; }
   document.activeElement?.blur();
-  openDialog(`${dialogHeader('添加内容')}<div class="material-grid">${[['image','图片','Image'],['camera','相机','Camera'],['sketch','手绘','Pen'],['table','表格','Table'],['file','文件','Folder'],['scan','扫描文档','Scan'],['ocr','提取文字','Text']].map(([id,label,asset])=>`<button data-material="${id}">${designIcon('EditorAddIcon'+asset)}${label}</button>`).join('')}</div>`);
+  openDialog(`${dialogHeader('Add')}<div class="material-grid">${[['image','Image','Image'],['camera','Camera','Camera'],['sketch','Sketch','Pen'],['table','Table','Table'],['file','Files','Folder'],['scan','Scan','Scan'],['ocr','Extract text','Text']].map(([id,label,asset])=>`<button data-material="${id}">${designIcon('EditorAddIcon'+asset)}${label}</button>`).join('')}</div>`);
   dialog.querySelectorAll('[data-material]').forEach(button=>button.onclick=async()=>{
     const kind=button.dataset.material;closeDialog();
     if(kind==='image') $('#image-picker').click();
     if(kind==='camera') await openCamera();
-    if(kind==='scan') { await openCamera(); if($('#dialog-title')) $('#dialog-title').textContent='拍摄文档'; if($('#camera-status')) $('#camera-status').textContent='将文档平放并拍摄；网页版保留原照片，可继续用提取文字识别。'; }
+    if(kind==='scan') { await openCamera(); if($('#dialog-title')) $('#dialog-title').textContent='Scan'; if($('#camera-status')) $('#camera-status').textContent='Place the document flat and take a photo. Use Extract text to recognize its contents.'; }
     if(kind==='file') $('#document-picker').click();
     if(kind==='ocr') $('#ocr-picker').click();
     if(kind==='table') { state.note.table ||= [['',''],['','']]; render(); scheduleDraft(); }
-    if(kind==='sketch') openSketch({openDialog,closeDialog,dialogHeader,save:blob=>{state.note.attachments.push({id:crypto.randomUUID(),kind:'drawing',name:'手绘.png',blob});renderAttachments();updateSave();scheduleDraft();}});
+    if(kind==='sketch') openSketch({openDialog,closeDialog,dialogHeader,save:blob=>{state.note.attachments.push({id:crypto.randomUUID(),kind:'drawing',name:'Sketch.png',blob});renderAttachments();updateSave();scheduleDraft();}});
   });
 }
 $('#document-picker').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';if(!file)return;
-  if(file.size>25*1024*1024||!['application/pdf','text/plain'].includes(file.type)){notify('请选择 25 MB 以内的 PDF 或 TXT 文件。');return;}
+  if(file.size>25*1024*1024||!['application/pdf','text/plain'].includes(file.type)){notify('Choose a PDF or TXT file under 25 MB.');return;}
   state.note.attachments.push({id:crypto.randomUUID(),kind:'file',name:file.name,blob:file});renderAttachments();updateSave();scheduleDraft();
 };
 $('#ocr-picker').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';if(!file)return;
-  if(file.size>20*1024*1024){notify('图片请小于 20 MB。');return;}
+  if(file.size>20*1024*1024){notify('Choose an image under 20 MB.');return;}
   await extractText(file,{openDialog,closeDialog,dialogHeader,report,append:text=>{state.note.text+=(state.note.text?'\n':'')+text;render();updateSave();scheduleDraft();}});
 };
 
 function showAddToBoard(){
- openDialog(`${dialogHeader('加入灵感板')}<div class="dialog-body">${state.boards.map(b=>`<button class="import-record" data-add-board="${b.id}">${esc(b.title)} ${b.cards.some(c=>c.noteID===state.note.id)?'✓':''}</button>`).join('')}<form id="new-board-note"><input class="tag-search" name="name" placeholder="新灵感板名称" aria-label="新灵感板名称" required><button class="btn primary">创建并加入</button></form></div>`);
- document.querySelectorAll('[data-add-board]').forEach(b=>b.onclick=async()=>{try{await changeBoard(b.dataset.addBoard,x=>addBoardCard(x,state.note.id));await refresh();closeDialog();notify('已加入灵感板');}catch(e){report(e);}});
- $('#new-board-note').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.currentTarget).get('name').trim();if(!name)return;try{await updateWorkspace(w=>w.boards.push(addBoardCard(newBoard(name),state.note.id)));await refresh();closeDialog();notify('已创建灵感板并加入记录');}catch(e){report(e);}};
+ openDialog(`${dialogHeader('Add to board')}<div class="dialog-body">${state.boards.map(b=>`<button class="import-record" data-add-board="${b.id}">${esc(b.title)} ${b.cards.some(c=>c.noteID===state.note.id)?'✓':''}</button>`).join('')}<form id="new-board-note"><input class="tag-search" name="name" placeholder="New board name" aria-label="New board name" required><button class="btn primary">Create and add</button></form></div>`);
+ document.querySelectorAll('[data-add-board]').forEach(b=>b.onclick=async()=>{try{await changeBoard(b.dataset.addBoard,x=>addBoardCard(x,state.note.id));await refresh();closeDialog();notify('Added to board');}catch(e){report(e);}});
+ $('#new-board-note').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.currentTarget).get('name').trim();if(!name)return;try{await updateWorkspace(w=>w.boards.push(addBoardCard(newBoard(name),state.note.id)));await refresh();closeDialog();notify('Board created and record added');}catch(e){report(e);}};
 }
+
+let holdTimer;app.addEventListener('contextmenu',e=>{const c=e.target.closest('[data-record-menu]');if(c){e.preventDefault();recordMenu(c.dataset.recordMenu);}});
+app.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-record-menu]');if(c)holdTimer=setTimeout(()=>recordMenu(c.dataset.recordMenu),600);});
+for(const event of ['pointerup','pointercancel','pointermove'])app.addEventListener(event,()=>clearTimeout(holdTimer));
+function recordMenu(id){const n=state.notes.find(n=>n.id===id);if(!n)return;openDialog(`${dialogHeader('Record actions')}<div class="dialog-body record-actions"><button id="action-favorite" class="btn">${designIcon('ActionIconStar')}${n.isFavorite?'Remove favorite':'Favorite record'}</button><button id="action-tag" class="btn">${designIcon('ActionIconTag')}Edit tags</button><button id="action-delete" class="btn">${designIcon('ActionIconTrash')}Delete record</button></div>`);$('#action-favorite').onclick=async()=>{await updateNoteMetadata(id,{isFavorite:!n.isFavorite});await refresh();closeDialog();render();};$('#action-tag').onclick=()=>{state.note=structuredClone(n);openDetailTags();};$('#action-delete').onclick=async()=>{await deleteNote(id);await refresh();closeDialog();render();notify('Moved to Recently deleted');};}
+
+app.addEventListener('contextmenu',e=>{if(e.target.closest('.category-new')){e.preventDefault();openDialog(`${dialogHeader('Quick capture demo')}<div class="dialog-body">${ENTRY_ORDER.map(id=>`<button class="btn" data-quick-plan="${id}">${ENTRY_PLANS[id].code} · ${ENTRY_PLANS[id].title}</button>`).join('')}</div>`);document.querySelectorAll('[data-quick-plan]').forEach(b=>b.onclick=()=>{closeDialog();openEntries(b.dataset.quickPlan);});}});
+
+app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-action="find-all-tags"]')){e.preventDefault();state.tagMenu=true;render();}});

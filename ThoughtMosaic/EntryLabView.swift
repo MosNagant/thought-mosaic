@@ -6,14 +6,14 @@ enum EntryPlan: String, CaseIterable, Identifiable {
     case a1 = "A1", a2 = "A2", b = "B", c = "C"
     var id: String { rawValue }
     var title: String {
-        switch self { case .a1: return "截图后记录"; case .a2: return "拍照快捷组件"; case .b: return "轻点背面两下"; case .c: return "直接打开 App" }
+        switch self { case .a1: return "Capture a screenshot"; case .a2: return "Camera widget"; case .b: return "Double Back Tap"; case .c: return "Open the app" }
     }
     var explanation: String {
         switch self {
-        case .a1: return "这里模拟 Figma 的截图浮窗。真实使用：截图 → 分享 → Thought Mosaic，可以带图写想法并保存。"
-        case .a2: return "这里演示桌面组件。你也可以在 iPhone 主屏幕添加真实的 Thought Mosaic 拍照记录组件。"
-        case .b: return "设置一次后，在手机背面快速轻点两下，即可从桌面或其他 App 打开记录页。无需在屏幕上滑动。"
-        case .c: return "点击下方 App 图标，进入一张空白记录。真实 App 正常启动进入记录首页，可新增记录或继续草稿；快捷指令直接打开编辑器。"
+        case .a1: return "This simulates the Figma screenshot overlay. On iPhone, use Screenshot, Share, then Thought Mosaic to save an image with your thoughts."
+        case .a2: return "This demonstrates the widget. Add the real Thought Mosaic Camera capture widget to the iPhone Home Screen."
+        case .b: return "After setup, tap the back of your unlocked iPhone twice to open a record from the Home Screen or another app."
+        case .c: return "Tap the app icon below to open a new record. Normal app launch opens Record, where you can add a record or resume a draft."
         }
     }
 }
@@ -32,11 +32,11 @@ struct EntryLabView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Picker("快捷唤醒方案", selection: $plan) {
+                    Picker("Quick capture plans", selection: $plan) {
                         ForEach(EntryPlan.allCases) { item in Text(item.rawValue).tag(item) }
                     }.pickerStyle(.segmented).accessibilityIdentifier("entryPlanPicker")
-                    Text("方案 \(plan.rawValue) · \(plan.title)").font(.title3.bold())
-                    Text(plan == .b ? "真机快捷入口 · 首次需要设置" : "原型场景 · 可交互演示")
+                    Text("Plan \(plan.rawValue) · \(plan.title)").font(.title3.bold())
+                    Text(plan == .b ? "iPhone shortcut · Setup required" : "Interactive prototype")
                         .font(.caption).foregroundStyle(.secondary)
                     Text(plan.explanation).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     scene.padding(16).frame(maxWidth: 390, alignment: .leading)
@@ -46,13 +46,13 @@ struct EntryLabView: View {
                 }.padding(20)
             }
             .background(MosaicTheme.subtle)
-            .navigationTitle("快捷唤醒体验").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } } }
+            .navigationTitle("Quick capture demo").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .onChange(of: plan) { _, _ in
                 screenshot = nil; cameraStep = false; opened = false
             }
-            .alert("提示", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("知道了") { error = nil }
+            .alert("Notice", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") { error = nil }
             } message: { Text(error ?? "") }
         }
     }
@@ -62,39 +62,39 @@ struct EntryLabView: View {
         case .a1:
             VStack(alignment: .leading, spacing: 12) {
                 BrowsingPrototype()
-                Text("用户在这里看到想保存的灵感内容。").font(.subheadline)
+                Text("An idea worth keeping appears here.").font(.subheadline)
                 if let screenshot {
                     Image(uiImage: screenshot).resizable().scaledToFill().frame(width: 155, height: 92).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
-                    Button("记录灵感") { launchScreenshot(screenshot) }
+                    Button("Record idea") { launchScreenshot(screenshot) }
                         .buttonStyle(MosaicButtonStyle(primary: true)).frame(width: 155).accessibilityIdentifier("entryA1Record")
                 } else {
-                    Button("模拟截图") {
+                    Button("Simulate screenshot") {
                         let renderer = ImageRenderer(content: BrowsingPrototype().padding(12).frame(width: 350).background(.white))
                         renderer.scale = 2
                         screenshot = renderer.uiImage
-                        if screenshot == nil { error = "截图生成失败，请重试。" }
+                        if screenshot == nil { error = "Screenshot generation failed. Please try again." }
                     }.buttonStyle(MosaicButtonStyle(primary: true)).accessibilityIdentifier("entryA1Screenshot")
                 }
             }
         case .a2:
             VStack(alignment: .leading, spacing: 18) {
                 if cameraStep {
-                    Text("拍照 · 演示素材").font(.headline)
+                    Text("Camera · Demo material").font(.headline)
                     SampleMaterialView().frame(height: 220).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 14))
-                    Button("拍下示例画面") {
+                    Button("Capture example") {
                         launch(MosaicNote(attachments: [.init(kind: .sample, filename: "")]), .sample)
                     }.buttonStyle(MosaicButtonStyle(primary: true)).accessibilityIdentifier("entryA2Shutter")
-                    Button("使用真实相机") { launch(MosaicNote(), .camera) }.buttonStyle(MosaicButtonStyle())
-                    Button("返回桌面") { cameraStep = false }.frame(minHeight: 44)
+                    Button("Use real camera") { launch(MosaicNote(), .camera) }.buttonStyle(MosaicButtonStyle())
+                    Button("Back to Home Screen") { cameraStep = false }.frame(minHeight: 44)
                 } else {
-                    Text("手机桌面").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Home Screen").font(.subheadline).foregroundStyle(.secondary)
                     Button { cameraStep = true } label: {
                         HStack(spacing: 14) {
                             Image(systemName: "camera").font(.title).foregroundStyle(MosaicTheme.ink)
                                 .frame(width: 56, height: 56).background(.white, in: RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Thought Mosaic").font(.subheadline)
-                                Text("拍照记录").font(.headline)
+                                Text("Camera capture").font(.headline)
                             }
                             Spacer()
                         }.padding(14).frame(minHeight: 108).foregroundStyle(.white)
@@ -106,15 +106,15 @@ struct EntryLabView: View {
         case .b:
             VStack(alignment: .leading, spacing: 18) {
                 BackTapSetupInstructions()
-                Button("测试打开记录") { launch(MosaicNote(), .direct) }
+                Button("Test opening a record") { launch(MosaicNote(), .direct) }
                     .buttonStyle(MosaicButtonStyle(primary: true))
                     .accessibilityIdentifier("entryBOpen")
-                Text("此按钮只测试打开记录；轻点背面需要先完成上面的系统设置。")
+                Text("This button tests the record flow. Back Tap requires the system setup above.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         case .c:
             VStack(alignment: .leading, spacing: 18) {
-                Text("手机桌面").font(.subheadline).foregroundStyle(.secondary)
+                Text("Home Screen").font(.subheadline).foregroundStyle(.secondary)
                 appIcons
                 Spacer(minLength: 190)
             }
@@ -132,7 +132,7 @@ struct EntryLabView: View {
             ForEach(0..<2) { _ in
                 VStack(alignment: .leading, spacing: 5) {
                     RoundedRectangle(cornerRadius: 16).fill(MosaicTheme.material).frame(width: 64, height: 64)
-                    Text("其他 App").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Other App").font(.system(size: 11)).foregroundStyle(.secondary)
                 }.frame(maxWidth: 80, alignment: .leading)
             }
         }
@@ -151,7 +151,7 @@ struct EntryLabView: View {
 private struct BrowsingPrototype: View {
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) { Text("⌕"); Text("正在浏览内容").font(.subheadline).foregroundStyle(.secondary); Spacer() }
+            HStack(spacing: 8) { Text("⌕"); Text("Browsing content").font(.subheadline).foregroundStyle(.secondary); Spacer() }
                 .padding(10).frame(height: 46).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 14))
             RoundedRectangle(cornerRadius: 14).fill(MosaicTheme.material).frame(height: 150)
             HStack(spacing: 10) {
@@ -167,22 +167,22 @@ private struct BrowsingPrototype: View {
 struct BackTapSetupInstructions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("轻点背面两下", systemImage: "iphone.rear.camera")
+            Label("Double Back Tap", systemImage: "iphone.rear.camera")
                 .font(.headline)
-            Text("1. 创建“记录灵感”快捷指令")
+            Text("1. Create a Record idea shortcut")
                 .font(.subheadline.bold())
-            Text("打开“快捷指令”并新建，搜索 Thought Mosaic，添加“记录灵感”动作，保存为“记录灵感”。")
+            Text("Open Shortcuts, add an action, search Thought Mosaic and choose Record idea. Save the shortcut.")
                 .font(.subheadline)
             ShortcutsLink().accessibilityIdentifier("backTapShortcutsLink")
-            Text("2. 绑定“轻点两下”")
+            Text("2. Assign Double Tap")
                 .font(.subheadline.bold())
-            Text("iPhone 设置 → 无障碍（部分版本叫“辅助功能”）→ 触控 → 轻点背面 → 轻点两下。在“快捷指令”列表中选择“记录灵感”。")
+            Text("Open iPhone Settings → Accessibility → Touch → Back Tap → Double Tap, then select your Record idea shortcut.")
                 .font(.subheadline)
-            Text("3. 到其他 App 试一下")
+            Text("3. Try it in another app")
                 .font(.subheadline.bold())
-            Text("解锁手机，打开其他 App，再用指尖快速轻点手机背面两下。Thought Mosaic 会打开记录页，有草稿则继续草稿。")
+            Text("Unlock the iPhone, open another app, and tap its back twice. Thought Mosaic opens the editor or resumes your draft.")
                 .font(.subheadline)
-            Text("首次绑定需在系统设置中完成。已有的操作按钮用途不受影响。")
+            Text("First-time setup must be completed in Settings. Your Action button keeps its current assignment.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("backTapSetup")

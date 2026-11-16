@@ -3,12 +3,15 @@ import SwiftUI
 @main
 struct ThoughtMosaicApp: App {
     @StateObject private var store = MosaicStore()
-    init() { MosaicAppShortcuts.updateAppShortcutParameters() }
+    init() { MosaicFont.register(); MosaicAppShortcuts.updateAppShortcutParameters() }
     var body: some Scene {
         WindowGroup {
             RootView().environmentObject(store)
                 .tint(MosaicTheme.action)
                 .preferredColorScheme(.light)
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .font(MosaicFont.body)
+                .foregroundStyle(MosaicTheme.ink)
         }
     }
 }
@@ -27,19 +30,25 @@ struct RootView: View {
     @StateObject private var launchRouter = MosaicLaunchRouter.shared
     @State private var session: CaptureSession?
     @State private var launched = false
+    @State private var savedToast = false
+    @State private var chromeHidden = false
     @State private var selectedTab: WorkspaceTab = .record
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack { RecordHomeView(capture: open) }
-                .tabItem { Label("记录", image: "HomeIconEdit") }.tag(WorkspaceTab.record)
-            NavigationStack { LibraryView(capture: open) }
-                .tabItem { Label("查找", image: "HomeIconSearch") }.tag(WorkspaceTab.find)
-            NavigationStack { BoardsView(capture: open) }
-                .tabItem { Label("灵感板", image: "HomeIconBoard") }.tag(WorkspaceTab.boards)
-            NavigationStack { ProfileView(capture: open) }
-                .tabItem { Label("我的", image: "HomeIconUser") }.tag(WorkspaceTab.profile)
+        VStack(spacing:0) {
+          ZStack {
+            switch selectedTab {
+            case .record: NavigationStack { RecordHomeView(capture:open) }
+            case .find: NavigationStack { LibraryView(capture:open) }
+            case .boards: NavigationStack { BoardsView(capture:open,openProfile:{selectedTab = .profile}) }
+            case .profile: NavigationStack { ProfileView(capture:open) }
+            }
+          }.frame(maxWidth:.infinity,maxHeight:.infinity)
+          if !chromeHidden { WireframeNavigation(selection: $selectedTab) }
         }
-        .alert("提示", isPresented: Binding(get: { store.message != nil && session == nil }, set: { if !$0 { store.message = nil } })) { Button("知道了") { store.message = nil } } message: { Text(store.message ?? "") }
+        .toolbar(.hidden, for: .tabBar)
+        .onPreferenceChange(WireframeChromeHiddenKey.self) { chromeHidden = $0 }
+        .alert("Notice", isPresented: Binding(get: { store.message != nil && session == nil }, set: { if !$0 { store.message = nil } })) { Button("OK") { store.message = nil } } message: { Text(store.message ?? "") }
+        .overlay(alignment:.bottom) { if savedToast { Text("Saved successfully").font(MosaicFont.label).padding(.horizontal,24).padding(.vertical,14).background(MosaicTheme.ink,in:Capsule()).foregroundStyle(.white).padding(.bottom,112).accessibilityIdentifier("savedToast") } }
         .fullScreenCover(item: $session, onDismiss: resumePendingEntry) { value in
             CaptureView(note: value.note, entry: value.entry)
         }
@@ -72,10 +81,11 @@ struct RootView: View {
     }
 
     private func open(note: MosaicNote, entry: CaptureEntry) {
-        selectedTab = .find
         session = CaptureSession(note: note, entry: entry)
     }
     private func resumePendingEntry() {
+        if store.savedSuccessfully { store.savedSuccessfully=false; selectedTab = .record; savedToast=true; Task { try? await Task.sleep(for:.seconds(3)); savedToast=false } }
+
         guard let entry = store.requestedEntry else { return }
         store.requestedEntry = nil
         open(note: store.archive.draft ?? MosaicNote(), entry: entry)

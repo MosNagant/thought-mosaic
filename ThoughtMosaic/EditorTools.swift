@@ -5,7 +5,7 @@ import VisionKit
 import UniformTypeIdentifiers
 
 extension MosaicTextStyle {
-    var label: String { switch self { case .body: "正文"; case .heading: "大字"; case .quote: "引用"; case .code: "等宽" } }
+    var label: String { switch self { case .body: "Body"; case .heading: "Heading"; case .quote: "Quote"; case .code: "Code" } }
     var font: Font { switch self { case .body: .body; case .heading: .title2; case .quote: .body.italic(); case .code: .system(.body, design: .monospaced) } }
 }
 
@@ -18,33 +18,33 @@ struct StructuredNoteEditor: View {
             ForEach(Array((note.checklist ?? []).enumerated()), id: \.element.id) { index, item in
                 HStack {
                     Button { note.checklist?[index].isDone.toggle() } label: { Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle") }
-                        .accessibilityLabel(item.isDone ? "标记未完成" : "完成待办").frame(minWidth: 44, minHeight: 44)
-                    TextField("待办内容", text: Binding(get: { note.checklist?[safe: index]?.text ?? "" }, set: { note.checklist?[index].text = $0 }))
+                        .accessibilityLabel(item.isDone ? "Mark incomplete" : "DoneChecklist").frame(minWidth: 44, minHeight: 44)
+                    TextField("Checklist item", text: Binding(get: { note.checklist?[safe: index]?.text ?? "" }, set: { note.checklist?[index].text = $0 }))
                         .focused($fieldFocused).strikethrough(item.isDone).accessibilityIdentifier("checklist-\(index)")
-                    Button { note.checklist?.remove(at: index) } label: { Image(systemName: "minus.circle") }.accessibilityLabel("移除待办")
+                    Button { note.checklist?.remove(at: index) } label: { Image(systemName: "minus.circle") }.accessibilityLabel("RemoveChecklist")
                 }
             }
-            if !(note.checklist ?? []).isEmpty { Button("添加待办") { note.checklist?.append(.init()) } }
+            if !(note.checklist ?? []).isEmpty { Button("Checklist") { note.checklist?.append(.init()) } }
             if let table = note.table, !table.isEmpty {
                 ScrollView(.horizontal) {
                     VStack(spacing: 0) {
                         ForEach(table.indices, id: \.self) { row in
                             HStack(spacing: 0) {
                                 ForEach(table[row].indices, id: \.self) { column in
-                                    TextField("内容", text: Binding(get: { note.table?[safe: row]?[safe: column] ?? "" }, set: { note.table?[row][column] = $0 }))
+                                    TextField("Content", text: Binding(get: { note.table?[safe: row]?[safe: column] ?? "" }, set: { note.table?[row][column] = $0 }))
                                         .focused($fieldFocused).padding(10).frame(width: 120).border(MosaicTheme.line)
-                                        .accessibilityLabel("第\(row+1)行第\(column+1)列").accessibilityIdentifier("cell-\(row)-\(column)")
+                                        .accessibilityLabel("Row \(row+1), column \(column+1)").accessibilityIdentifier("cell-\(row)-\(column)")
                                 }
-                                Button { note.table?.remove(at: row) } label: { Image(systemName: "minus.circle") }.frame(width: 44).accessibilityLabel("删除第\(row+1)行")
+                                Button { note.table?.remove(at: row) } label: { Image(systemName: "minus.circle") }.frame(width: 44).accessibilityLabel("Delete row \(row+1)")
                             }
                         }
                     }
                 }
                 HStack {
-                    Button("添加行") { note.table?.append(Array(repeating: "", count: table[0].count)) }.disabled(table.count >= 30)
-                    Button("添加列") { note.table = table.map { $0 + [""] } }.disabled(table[0].count >= 6)
+                    Button("Add row") { note.table?.append(Array(repeating: "", count: table[0].count)) }.disabled(table.count >= 30)
+                    Button("Add column") { note.table = table.map { $0 + [""] } }.disabled(table[0].count >= 6)
                     Spacer()
-                    Button("删除末列") { note.table = table.map { Array($0.dropLast()) }; if note.table?.first?.isEmpty == true { note.table = nil } }
+                    Button("Delete last column") { note.table = table.map { Array($0.dropLast()) }; if note.table?.first?.isEmpty == true { note.table = nil } }
                 }.font(.caption).frame(minHeight: 44)
             }
         }.onChange(of: fieldFocused) { _, value in focused(value) }
@@ -78,15 +78,15 @@ struct SketchSheet: View {
     var body: some View {
         NavigationStack {
             PencilCanvas(canvas: canvas, changed: { hasInk = !canvas.drawing.strokes.isEmpty }).background(.white)
-                .navigationTitle("手绘").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle("Sketch").navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .bottom) { HStack {
-                    Button("撤销") { canvas.undoManager?.undo(); hasInk = !canvas.drawing.strokes.isEmpty }
-                    Spacer(); Text("用手指或 Apple Pencil 绘制").font(.caption); Spacer()
-                    Button("清空") { canvas.drawing = PKDrawing(); hasInk = false }
+                    Button("Undo") { canvas.undoManager?.undo(); hasInk = !canvas.drawing.strokes.isEmpty }
+                    Spacer(); Text("Draw with a finger or Apple Pencil").font(.caption); Spacer()
+                    Button("Clear") { canvas.drawing = PKDrawing(); hasInk = false }
                 }.padding().background(.regularMaterial) }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("加入记录") {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Add to record") {
                         let bounds = canvas.drawing.bounds.insetBy(dx: -20, dy: -20)
                         save(canvas.drawing.image(from: bounds, scale: 2)); dismiss()
                     }.disabled(!hasInk) }

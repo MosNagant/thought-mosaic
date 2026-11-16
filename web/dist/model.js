@@ -1,11 +1,11 @@
-export const DEFAULT_TAGS = ['街头观察', '人物动作', '绘画参考', '日常生活'];
+export const DEFAULT_TAGS = ['Street observation', 'Figure poses', 'Drawing reference', 'Everyday ideas'];
 export const CATEGORIES = [
-  { id: 'daily', title: '日常笔记', asset: 'HomeCategoryDailyNotes' },
-  { id: 'ideas', title: '灵感想法', asset: 'HomeCategoryIdeas' },
-  { id: 'travel', title: '旅行见闻', asset: 'HomeCategoryTravel' },
-  { id: 'reading', title: '阅读摘记', asset: 'HomeCategoryReading' },
-  { id: 'feelings', title: '心情随记', asset: 'HomeCategoryFeelings' },
-  { id: 'plans', title: '计划清单', asset: 'HomeCategoryPlans' },
+  { id: 'daily', title: 'Daily notes', asset: 'HomeCategoryDailyNotes' },
+  { id: 'ideas', title: 'Ideas', asset: 'HomeCategoryIdeas' },
+  { id: 'travel', title: 'Travel', asset: 'HomeCategoryTravel' },
+  { id: 'reading', title: 'Reading', asset: 'HomeCategoryReading' },
+  { id: 'feelings', title: 'Feelings', asset: 'HomeCategoryFeelings' },
+  { id: 'plans', title: 'Plans', asset: 'HomeCategoryPlans' },
 ];
 export function categoryOf(note) { return CATEGORIES.some(c => c.id === note.category) ? note.category : 'daily'; }
 export function normalizeTags(tags) {
@@ -21,7 +21,7 @@ export function newNote() {
   return { id: crypto.randomUUID(), text: '', tags: [], attachments: [], createdAt: now, updatedAt: now, category: 'daily' };
 }
 export function hasContent(note) { return Boolean(note.text.trim() || note.titleText?.trim() || note.attachments.length || note.checklist?.some(i=>i.text.trim()) || note.table?.flat().some(c=>c.trim())); }
-export function title(note) { return note.titleText?.trim() || note.text.trim().split('\n')[0] || note.checklist?.find(i=>i.text.trim())?.text || note.table?.flat().find(c=>c.trim()) || (note.attachments.some(a => a.kind === 'audio') ? '一段声音，一点灵感' : '图片里的灵感'); }
+export function title(note) { return note.titleText?.trim() || note.text.trim().split('\n')[0] || note.checklist?.find(i=>i.text.trim())?.text || note.table?.flat().find(c=>c.trim()) || (note.attachments.some(a => a.kind === 'audio') ? 'Audio inspiration' : 'Image inspiration'); }
 export function signature(note) { return JSON.stringify([note.titleText, note.textStyle, note.checklist, note.table, note.text, normalizeTags(note.tags), note.attachments.map(a => a.id), categoryOf(note)]); }
 export function matches(note, query, tag = '') {
   const q = query.trim().toLocaleLowerCase();
@@ -50,7 +50,7 @@ export async function updateNoteMetadata(id, changes) {
   });
 }
 export function prepareSave(note, now = new Date().toISOString()) {
-  if (!hasContent(note)) throw new Error('写下一点想法，或添加图片、语音后再保存。');
+  if (!hasContent(note)) throw new Error('Write a thought or add an image or audio before saving.');
   return { ...note, tags: normalizeTags(note.tags), updatedAt: now };
 }
 
@@ -66,7 +66,7 @@ export function database() {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => { dbPromise = null; reject(request.error); };
-    request.onblocked = () => { dbPromise = null; reject(new Error('请先关闭其他 Thought Mosaic 标签页，再重新打开。')); };
+    request.onblocked = () => { dbPromise = null; reject(new Error('Close other Thought Mosaic tabs and reopen this page.')); };
   });
   return dbPromise;
 }
@@ -76,7 +76,7 @@ async function transaction(stores, mode, action) {
     const tx = db.transaction(stores, mode);
     let result;
     tx.oncomplete = () => resolve(typeof result === 'function' ? result() : result);
-    tx.onerror = tx.onabort = () => reject(tx.error || new Error('浏览器存储未完成，请重试。'));
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('Browser storage did not complete. Please try again.'));
     result = action(tx);
   });
 }
@@ -84,7 +84,7 @@ export async function readArchive() {
   await expireTrash();
   return transaction(['notes', 'drafts','workspace'], 'readonly', tx => {
     const n = tx.objectStore('notes').getAll(), d = tx.objectStore('drafts').getAll(), w=tx.objectStore('workspace').get('main');
-    return () => ({ ...(w.result||{boards:[],profile:{name:'我的空间',handle:'',bio:''},customTags:[]}), trash:n.result.filter(n=>n.deletedAt), notes: n.result.filter(n=>!n.deletedAt).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)), drafts: d.result.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)) });
+    return () => ({ ...(w.result||{boards:[],profile:{name:'Liu Luyao',handle:'liuluyao',bio:''},customTags:[]}), trash:n.result.filter(n=>n.deletedAt), notes: n.result.filter(n=>!n.deletedAt).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)), drafts: d.result.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
 }
 export async function putDraft(note, baseUpdatedAt) {
@@ -104,7 +104,7 @@ export async function saveNote(note, expectedUpdatedAt = null) {
       tx.objectStore('drafts').delete(note.id);
     };
     tx.oncomplete = () => resolve(saved);
-    tx.onerror = tx.onabort = () => reject(conflict ? new Error('这条记录已在另一个标签页更新。当前修改已保留为草稿，请重新打开后核对。') : tx.error);
+    tx.onerror = tx.onabort = () => reject(conflict ? new Error('This record changed in another tab. Your edits were kept as a draft. Reopen to review them.') : tx.error);
   });
 }
 export async function deleteNote(id) { return transaction(['notes', 'drafts'], 'readwrite', tx => { const store=tx.objectStore('notes'),r=store.get(id);r.onsuccess=()=>{if(r.result)store.put({...r.result,deletedAt:new Date().toISOString(),updatedAt:new Date().toISOString()});};tx.objectStore('drafts').delete(id); }); }
@@ -117,12 +117,23 @@ export async function importNotes(notes) {
 
 export function newBoard(title,detail=''){const now=new Date().toISOString();return{id:crypto.randomUUID(),title:title.trim(),detail,createdAt:now,updatedAt:now,cards:[],connections:[]};}
 export function addBoardCard(board,noteID){if(!board.cards.some(c=>c.noteID===noteID))board.cards.push({id:crypto.randomUUID(),noteID,x:15+(board.cards.length%3)*210,y:15+Math.floor(board.cards.length/3)*180});return board;}
-export function demoSuggestions(board,notes){const members=board.cards.map(c=>notes.find(n=>n.id===c.noteID)).filter(Boolean),links=[];members.forEach((a,i)=>members.slice(i+1).forEach(b=>{if(board.connections.some(l=>l.from===a.id&&l.to===b.id||l.from===b.id&&l.to===a.id))return;const tags=a.tags.filter(t=>b.tags.some(v=>v.toLocaleLowerCase()===t.toLocaleLowerCase()));if(tags.length)links.push({id:crypto.randomUUID(),from:a.id,to:b.id,reason:'共同标签：'+tags.join('、'),isDemo:true});}));return links;}
-export async function updateWorkspace(change){return transaction(['workspace'],'readwrite',tx=>{const store=tx.objectStore('workspace'),r=store.get('main');r.onsuccess=()=>{const w=r.result||{boards:[],profile:{name:'我的空间',handle:'',bio:''},customTags:[]};change(w);store.put(w,'main');};});}
-export async function changeBoard(id,change){return updateWorkspace(w=>{const b=w.boards.find(b=>b.id===id);if(!b)throw new Error('灵感板已移除，请刷新。');change(b);b.updatedAt=new Date().toISOString();});}
+export function demoSuggestions(board,notes){const members=board.cards.map(c=>notes.find(n=>n.id===c.noteID)).filter(Boolean),links=[];members.forEach((a,i)=>members.slice(i+1).forEach(b=>{if(board.connections.some(l=>l.from===a.id&&l.to===b.id||l.from===b.id&&l.to===a.id))return;const tags=a.tags.filter(t=>b.tags.some(v=>v.toLocaleLowerCase()===t.toLocaleLowerCase()));if(tags.length)links.push({id:crypto.randomUUID(),from:a.id,to:b.id,reason:'Shared tags: '+tags.join('、'),isDemo:true});}));return links;}
+export async function updateWorkspace(change){return transaction(['workspace'],'readwrite',tx=>{const store=tx.objectStore('workspace'),r=store.get('main');r.onsuccess=()=>{const w=r.result||{boards:[],profile:{name:'Liu Luyao',handle:'liuluyao',bio:''},customTags:[]};change(w);store.put(w,'main');};});}
+export async function changeBoard(id,change){return updateWorkspace(w=>{const b=w.boards.find(b=>b.id===id);if(!b)throw new Error('The board was removed. Refresh this page.');change(b);b.updatedAt=new Date().toISOString();});}
 export async function restoreNote(id){return transaction(['notes'],'readwrite',tx=>{const store=tx.objectStore('notes'),r=store.get(id);r.onsuccess=()=>{if(r.result){const n=r.result;delete n.deletedAt;store.put(n);}};});}
 export async function purgeNote(id){return transaction(['notes','workspace'],'readwrite',tx=>{tx.objectStore('notes').delete(id);const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{if(r.result){for(const b of r.result.boards){b.cards=b.cards.filter(c=>c.noteID!==id);b.connections=b.connections.filter(l=>l.from!==id&&l.to!==id);}w.put(r.result,'main');}};});}
-export async function renameTag(oldName,newName){return transaction(['notes','drafts','workspace'],'readwrite',tx=>{const replace=values=>normalizeTags(values.flatMap(t=>t.toLocaleLowerCase()===oldName.toLocaleLowerCase()?(newName?[newName]:[]):[t]));for(const name of ['notes','drafts']){const s=tx.objectStore(name),r=s.getAll();r.onsuccess=()=>r.result.forEach(n=>s.put({...n,tags:replace(n.tags)}));}const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{const value=r.result||{boards:[],profile:{name:'我的空间'},customTags:[]};value.customTags=replace(value.customTags);w.put(value,'main');};});}
+export async function renameTag(oldName,newName){return transaction(['notes','drafts','workspace'],'readwrite',tx=>{const replace=values=>normalizeTags(values.flatMap(t=>t.toLocaleLowerCase()===oldName.toLocaleLowerCase()?(newName?[newName]:[]):[t]));for(const name of ['notes','drafts']){const s=tx.objectStore(name),r=s.getAll();r.onsuccess=()=>r.result.forEach(n=>s.put({...n,tags:replace(n.tags)}));}const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{const value=r.result||{boards:[],profile:{name:'My space'},customTags:[]};value.customTags=replace(value.customTags);w.put(value,'main');};});}
 
-export async function importWorkspace(backup){return transaction(['notes','workspace'],'readwrite',tx=>{for(const n of backup.notes)tx.objectStore('notes').put(n);const store=tx.objectStore('workspace'),r=store.get('main');r.onsuccess=()=>{const w=r.result||{boards:[],profile:{name:'我的空间'},customTags:[]};w.boards.push(...backup.boards);w.customTags=normalizeTags([...w.customTags,...backup.customTags]);if(backup.profile&&(!w.profile||w.profile.name==='我的空间'&&!w.profile.handle&&!w.profile.bio&&!w.profile.avatar))w.profile=backup.profile;store.put(w,'main');};});}
+export async function importWorkspace(backup){return transaction(['notes','workspace'],'readwrite',tx=>{for(const n of backup.notes)tx.objectStore('notes').put(n);const store=tx.objectStore('workspace'),r=store.get('main');r.onsuccess=()=>{const w=r.result||{boards:[],profile:{name:'My space'},customTags:[]};w.boards.push(...backup.boards);w.customTags=normalizeTags([...w.customTags,...backup.customTags]);if(backup.profile&&(!w.profile||w.profile.name==='My space'&&!w.profile.handle&&!w.profile.bio&&!w.profile.avatar))w.profile=backup.profile;store.put(w,'main');};});}
 async function expireTrash(){return transaction(['notes','workspace'],'readwrite',tx=>{const store=tx.objectStore('notes'),r=store.getAll();r.onsuccess=()=>{const ids=new Set(r.result.filter(n=>n.deletedAt&&Date.now()-Date.parse(n.deletedAt)>=30*86400000).map(n=>n.id));if(!ids.size)return;for(const id of ids)store.delete(id);const w=tx.objectStore('workspace'),q=w.get('main');q.onsuccess=()=>{if(q.result){for(const b of q.result.boards){b.cards=b.cards.filter(c=>!ids.has(c.noteID));b.connections=b.connections.filter(l=>!ids.has(l.from)&&!ids.has(l.to));}w.put(q.result,'main');}};};});}
+
+// Seed only a brand-new workspace; deleting examples never makes them reappear.
+export async function seedWireframeExamples(){return transaction(['notes','drafts','workspace'],'readwrite',tx=>{
+ const store=tx.objectStore('workspace'),w=store.get('main'),n=tx.objectStore('notes').count(),d=tx.objectStore('drafts').count();
+ let completed=0;const ready=()=>{if(++completed!==3||w.result||n.result||d.result)return;
+ const titles=['Graduation show poster','Large type & whitespace','Curved composition','Color blocks','Stage lighting study'],tags=[['Poster','Colors'],['Poster'],['Poster'],['Poster','Colors'],['Shows']],now=Date.now();
+ const notes=titles.map((titleText,i)=>({...newNote(),titleText,tags:tags[i],attachments:[{id:crypto.randomUUID(),kind:'sample'}],category:i===4?'ideas':'daily',createdAt:new Date(now-i*86400000).toISOString(),updatedAt:new Date(now-i*1000).toISOString()}));
+ notes.forEach(n=>tx.objectStore('notes').put(n));const positions=[[10,0],[234,0],[125,116],[6,260],[234,260]];
+ const boards=['Figure pose reference','Visual style exploration','Future project ideas','Everyday inspiration','Audiovisual Performance'].map((title,i)=>{const b=newBoard(title,i===1?'Poster design, layout and color ideas.':'');if(i===1){b.cards=notes.map((n,i)=>({id:crypto.randomUUID(),noteID:n.id,x:positions[i][0],y:positions[i][1]}));b.connections=[[0,2],[1,2],[2,3],[2,4]].map(([a,z])=>({id:crypto.randomUUID(),from:notes[a].id,to:notes[z].id,reason:'Visual exploration',isDemo:false}));}return b;});
+ store.put({boards,profile:{name:'Liu Luyao',handle:'liuluyao',bio:''},customTags:['Poster','Colors','Shows','Typography','Photography','Sketches'],wireframeExamples:true},'main');};w.onsuccess=n.onsuccess=d.onsuccess=ready;
+});}

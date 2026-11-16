@@ -2,6 +2,8 @@
 
 [打开浏览器 Demo](https://thought-mosaic-demo.fastlime130.chatgpt.site) · Windows、Mac 和手机均可使用，无需安装。源代码与本地启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步。
 
+界面以 Figma 的 **Low-fidelity wireframes / Interactive Prototype** 为准，保留英文文案、原始黑白灰布局、分类轮廓、图标和 Noto Sans SC 字体；不采用高保真页或中文重设计。
+
 依据 [Group05 Figma 原型](https://www.figma.com/design/Pjx45Twyn7aJrEpjT4hqSE/Group05?node-id=35-716) 实现的 SwiftUI 原生 iOS 灵感记录应用。最低 iOS 17，无第三方运行依赖，无后端账号。
 
 [查看更新日志](#更新日志) · 按实际开发与提交记录整理，区分新增功能、交互修复和验证情况。
@@ -18,7 +20,7 @@
 bash scripts/run-simulator.sh
 ```
 
-Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub**。使用 Mac 键盘时，打开窗口顶部的 **Capture Keyboard** 后，再点击 App 输入区；长按 Esc 可以退出键盘捕获。App 输入区提供“完成输入”，键盘上方也有“收起键盘”按钮。
+Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub**。使用 Mac 键盘时，打开窗口顶部的 **Capture Keyboard** 后，再点击 App 输入区；长按 Esc 可以退出键盘捕获。App 编辑器提供 **Dismiss keyboard** 按钮。
 
 ## 可以体验
 
@@ -26,19 +28,19 @@ Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub
 - 独立标题、全文样式、清单和表格；照片、相机、手绘、PDF/TXT、文档扫描与本地图片文字识别。
 - 麦克风录音、计时、停止、播放；纯语音也可以保存。
 - 标签搜索、多选、新建和取消修改。
-- 保存确认、继续记录；返回可保留草稿、放弃或继续编辑。
+- 两步保存：编辑 → **Save** → 确认 **Tags** → **✓** → Record 首页显示 **Saved successfully**；返回可选择 **Keep draft / Discard record / Keep editing**。
 - 记录与草稿写入 Application Support；重启 App 后仍保留。
 - 查找支持标签汇总、搜索、分类/收藏/日期筛选、瀑布流与列表、详情及重新编辑。
 - 灵感板支持导入、拖动、手动连接；AI 关联仅按共同标签本地演示，显示原因并由用户采用。
 - 我的：本地资料、实际统计、标签重命名/合并/移除/排序、30 天最近删除、完整备份导入导出。
 - 桌面小组件点击后进入相机；URL scheme 支持 `thoughtmosaic://direct`、`thoughtmosaic://camera`、`thoughtmosaic://screenshot`。
-- 列表中的“体验 Figma 示例”加载原型的示例文字和灰色素材图形，方便在没有相机的模拟器里演示。
+- 全新安装自动放入原稿的英文记录、五个灵感板和灰色示例素材；已有数据保持原样。长按首页 **Add record** 可打开 **Quick capture demo / Try the Figma example**。
 
 数据仅保存于当前设备，未实现云同步。iOS 与浏览器各使用自己的备份格式，尚不能互相导入；导入新增独立副本。录音保存为音频，不包含语音转文字。卸载应用会移除本地记录。
 
 ## 四种快捷唤醒怎么用
 
-浏览器：点击[打开四方案体验](https://thought-mosaic-demo.fastlime130.chatgpt.site/?entry=a1)，可切换 A1 / A2 / B / C。iOS：退出当前记录页，在灵感库点击“快捷唤醒体验 · A1 / A2 / B / C”。
+浏览器：点击[打开四方案体验](https://thought-mosaic-demo.fastlime130.chatgpt.site/?entry=a1)，可切换 A1 / A2 / B / C。iOS：长按 Record 首页的 **Add record**，选择 **Quick capture demo**；浏览器也可右键 Add record。
 
 - **A1**：浏览场景点“模拟截图”，再点“记录灵感”，截图会自动带入编辑器。
 - **A2**：点“拍照记录”组件，拍下示例画面；真机也可以打开系统相机。
@@ -65,7 +67,7 @@ Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub
 | 拍照组件 | WidgetKit 桌面组件 → URL scheme → 相机 |
 | 截图后记录 | 原型完整浮窗演示；真机使用 Share Extension 或相册导入，不修改系统截图浮窗 |
 | B：快捷唤醒 | iOS 改为轻点背面两下 → App Shortcut → 记录页；不提供跨 App 的两指/三指上滑 |
-| 黑白灰视觉 | 保留主色、卡片、按钮和标签层级；采用用户确认的 iOS 系统字体与 Dynamic Type |
+| 黑白灰视觉 | 保留主色、卡片、按钮和标签层级；按本轮要求恢复原稿 Noto Sans SC 字体，并支持 Dynamic Type |
 | 设备外框与模拟状态栏 | 由真实 iPhone / 模拟器系统提供，不绘制在 App 内 |
 
 标签使用原生 sheet，相机与相册使用系统界面；界面适应安全区、键盘、小屏与文字缩放。新版页面使用 Figma 导出的分类轮廓和图标；基础灰色素材使用 SwiftUI 形状实现。
@@ -90,6 +92,32 @@ bash scripts/test-ios.sh
 `ThoughtMosaic.xcodeproj` 已提交，无需安装 XcodeGen。添加 Swift 源文件后运行 `python3 scripts/generate_project.py` 更新工程。
 
 ## 更新日志
+
+2026-11-16 验证：18 项 Swift 核心测试、14 项浏览器测试与 10 项 iOS UI 测试全部通过。UI 回归覆盖输入、退出与草稿、两步保存/标签、重启恢复、收藏、灵感板详情返回、资料/隐私及清单持久化。浏览器另验证标签筛选、画布移动、标签重命名、保存和返回，并检查 360 / 402 px 宽度。
+
+### 2026-11-16 · 英文 wireframe 还原 4：系统入口与兼容
+
+- 分享扩展、小组件、编辑工具、权限说明和快捷入口改为英文；保留现有 URL scheme、轻点背面指引和本地数据。
+- 新装示例数据仅在没有存档时生成，保留已有记录、草稿、标签、资料及灵感板。
+- AI links 继续明确标为 Local demo，云同步仍为待接入；系统相机、键盘和分享权限使用 iOS 原生界面。
+
+### 2026-11-16 · 英文 wireframe 还原 3：Boards 与 Profile
+
+- 两端恢复原稿文件夹网格、灰色素材画布、虚线连接，以及 Add post / Upload file / AI links 三个浮动入口。
+- Profile 恢复头像完整度、资料卡和四项菜单；子页面保留资料修改、真实统计、标签管理、最近删除和本地备份。
+- 详情退出编辑返回原详情，再返回原灵感板；修复画布卡片点击区域与拖动手势的冲突。
+
+### 2026-11-16 · 英文 wireframe 还原 2：记录与查找
+
+- Record 编辑按原稿采用两步保存；保存成功回首页显示 Saved successfully，取消编辑回进入前的页面。
+- Find 恢复标签汇总、All 浮动菜单、灰色卡片瀑布流/列表与记录详情；长按记录保留标签、收藏、加入灵感板及删除操作。
+- 补齐标签整行点击范围、键盘收起、退出确认与多行文字保存恢复。
+
+### 2026-11-16 · 英文 wireframe 还原 1：原稿基础视觉
+
+- 重新核对 Low-fidelity wireframes 与 Interactive Prototype 的 22 个关键画面，以原始英文内容实现 iOS 与浏览器版。
+- 采用 Figma 导出的分类轮廓、图标和文件夹素材，以及原稿 Noto Sans SC 字体（OFL 许可随项目提供）。
+- 恢复 Record / Find / Boards / Profile 胶囊导航、日期/摘录首页和不规则分类；浏览器移除额外侧栏与宣传区域。
 
 ### 2026-11-13 · 新版低保真同步 5：个人中心与完整本地数据管理
 

@@ -25,7 +25,7 @@ final class MosaicCoreTests: XCTestCase {
         var archive = MosaicArchive()
         XCTAssertThrowsError(try archive.save(MosaicNote(text: " \n ", tags: ["标签"])))
         try archive.save(MosaicNote(attachments: [.init(kind: .audio, filename: "voice.m4a", duration: 3)]))
-        XCTAssertEqual(archive.notes.first?.title, "语音")
+        XCTAssertEqual(archive.notes.first?.title, "Audio")
     }
 
     func testEditingDoesNotDuplicateOrClearAnotherDraft() throws {

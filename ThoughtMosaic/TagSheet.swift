@@ -24,13 +24,13 @@ struct TagSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 13) {
-                    TextField("搜索或创建标签", text: $query)
+                    TextField("Search or create tags", text: $query)
                         .font(.subheadline).padding(12).frame(minHeight: 48)
                         .background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 10))
                         .submitLabel(.done).onSubmit(createTag)
                         .focused($editingQuery)
                         .accessibilityIdentifier("tagSearch")
-                    Text(cleaned.isEmpty ? "最近使用" : "搜索结果").font(.subheadline.bold())
+                    Text(cleaned.isEmpty ? "Recent tags" : "Search results").font(.subheadline.bold())
                     TagFlow(spacing: 10) {
                         ForEach(tags, id: \.self) { tag in
                             Button { toggle(tag) } label: { TagChip(text: tag, selected: chosen.contains(tag)) }
@@ -39,23 +39,23 @@ struct TagSheet: View {
                         }
                     }
                     if !cleaned.isEmpty && !tags.contains(where: { $0.lowercased() == cleaned.lowercased() }) {
-                        Button("＋ 创建“\(cleaned)”", action: createTag)
+                        Button("+ Create \(cleaned)", action: createTag)
                             .buttonStyle(MosaicButtonStyle()).accessibilityIdentifier("createTag")
                     }
                 }.padding(18)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                Button("完成") { editingQuery = false; onDone(chosen); dismiss() }
+                Button("Done") { editingQuery = false; onDone(chosen); dismiss() }
                     .buttonStyle(MosaicButtonStyle(primary: true))
                     .accessibilityIdentifier("confirmTags")
                     .padding(.horizontal, 18).padding(.vertical, 10)
                     .background(.regularMaterial)
             }
-            .navigationTitle("添加标签").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Tags").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }.accessibilityLabel("取消标签修改")
+                    Button("Cancel") { dismiss() }.accessibilityLabel("Cancel tag changes")
                 }
             }
         }

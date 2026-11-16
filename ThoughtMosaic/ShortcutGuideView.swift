@@ -6,23 +6,23 @@ struct ShortcutGuideView: View {
     var body: some View {
         NavigationStack {
                 List {
-                    Section("桌面组件") { Text("长按 iPhone 桌面，添加 Thought Mosaic 小组件。点击“拍照记录”即可打开相机。") }
-                    Section("截图分享 · A1") {
-                        Text("完成系统截图 → 打开截图预览 → 分享 → Thought Mosaic。在分享面板内写想法、加标签并保存；下次打开 App 会自动导入。若首次找不到，请在分享列表的“更多”中启用 Thought Mosaic。")
-                        Text("也可以在 App 中点击“导入截图”，从相册选择。系统截图浮窗不会增加自定义按钮；原型中的浮窗可在“快捷唤醒体验”中演示。")
+                    Section("Home screen widget") { Text("Touch and hold the iPhone Home Screen, add the Thought Mosaic widget, then tap Camera capture.") }
+                    Section("Screenshot share · A1") {
+                        Text("Take a screenshot, open its preview, tap Share, then Thought Mosaic. Add thoughts and tags and save. The capture is imported when you next open the app. Enable Thought Mosaic under More if it is missing.")
+                        Text("You can also import a screenshot from Photos. The system screenshot overlay is unchanged; Quick capture demo shows the original prototype interaction.")
                     }
-                    Section("轻点背面 · B") {
+                    Section("Back Tap · B") {
                         BackTapSetupInstructions()
                     }
-                    Section("其他快捷入口") {
-                        Text("也可以创建“拍照记录”或“导入截图”快捷指令。支持操作按钮的机型可在设置中绑定快捷指令。")
-                        Text("若快捷动作尚未索引，可使用“URL”与“打开 URL”两步，分别填写 thoughtmosaic://direct、thoughtmosaic://camera 或 thoughtmosaic://screenshot。")
+                    Section("Other shortcuts") {
+                        Text("Create Camera capture or Import screenshot shortcuts. Supported iPhones can also assign a shortcut to the Action button in Settings.")
+                        Text("If the actions are not indexed yet, use URL and Open URL with thoughtmosaic://direct, thoughtmosaic://camera or thoughtmosaic://screenshot.")
                     }
-                    Section("与原型的区别") {
-                        Text("B 方案已改为 iOS 支持的轻点背面两下。普通 App 无法注册跨 App 的两指或三指上滑唤醒手势。")
+                    Section("Platform behavior") {
+                        Text("Plan B uses iOS Double Back Tap. Ordinary apps cannot register a two- or three-finger global swipe gesture across other apps.")
                     }
-                }.navigationTitle("快捷入口").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+                }.navigationTitle("Quick capture").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

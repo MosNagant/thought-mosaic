@@ -27,7 +27,7 @@ struct CaptureWidgetView: View {
                     if family == .systemMedium {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Thought Mosaic").font(.subheadline)
-                            Text("拍照记录").font(.headline)
+                            Text("Photo capture").font(.headline)
                         }
                         Spacer(minLength: 0)
                     }
@@ -36,7 +36,7 @@ struct CaptureWidgetView: View {
         }
         .containerBackground(for: .widget) { Color(white: 43 / 255) }
         .widgetURL(URL(string: "thoughtmosaic://camera"))
-        .accessibilityLabel("Thought Mosaic，拍照记录")
+        .accessibilityLabel("Thought Mosaic，Photo capture")
     }
 }
 
@@ -45,8 +45,8 @@ struct ThoughtMosaicWidget: Widget {
     let kind = "ThoughtMosaicQuickCapture"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: CaptureProvider()) { entry in CaptureWidgetView(entry: entry) }
-            .configurationDisplayName("拍照记录")
-            .description("在灵感出现的那一刻，留下照片与想法。")
+            .configurationDisplayName("Photo capture")
+            .description("Capture a photo and a thought when inspiration strikes.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }

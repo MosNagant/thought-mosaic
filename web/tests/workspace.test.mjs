@@ -11,13 +11,13 @@ test('legacy records stay in daily notes and category edits are dirty', () => {
   assert.equal(prepareSave(moved).category, 'travel');
   assert.equal(prepareSave(moved).id, old.id);
 });
-test('home uses actual category counts and escapes record text', () => {
+test('home uses actual counts and preserves the original wireframe quote', () => {
   const notes = [{...newNote(), text:'<script>alert(1)</script>',category:'travel'}, {...newNote(),text:'Idea',category:'ideas'}];
   const html=homeMarkup(notes,[],new Date('2026-11-13T12:00:00'));
-  assert.match(html,/&lt;script&gt;/);
+  assert.match(html,/A falling leaf holds the turning world/);
   assert.doesNotMatch(html,/<script>/);
-  assert.equal((html.match(/1 条记录/g)||[]).length,2);
-  assert.equal((html.match(/0 条记录/g)||[]).length,4);
+  assert.equal((html.match(/1 records/g)||[]).length,2);
+  assert.equal((html.match(/0 records/g)||[]).length,4);
 });
 test('find combines category, tag, search, favorites and date', () => {
   const n={...newNote(),text:'Poster colors',tags:['Poster'],category:'ideas',isFavorite:true,createdAt:'2026-11-13T00:00:00Z'};

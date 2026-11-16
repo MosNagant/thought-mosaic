@@ -1,25 +1,26 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f3f3f3">
-  <meta name="description" content="Thought Mosaic — 随手收集想法、图片与声音，让零散的灵感慢慢拼在一起。">
-  <title>Thought Mosaic · 灵感记录</title>
+  <meta name="description" content="Thought Mosaic — collect and connect your ideas.">
+  <title>Thought Mosaic</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./entries.css">
   <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./wireframe.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <div id="app"><div class="loading">正在打开 Thought Mosaic…</div></div>
+  <div id="app"><div class="loading">Opening Thought Mosaic…</div></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <input id="image-picker" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden>
   <input id="backup-picker" type="file" accept="application/json,.json" hidden>
   <input id="document-picker" type="file" accept="application/pdf,text/plain,.pdf,.txt" hidden>
   <input id="ocr-picker" type="file" accept="image/*" hidden>
-  <noscript>请启用 JavaScript 来使用 Thought Mosaic。</noscript>
+  <noscript>Enable JavaScript to use Thought Mosaic.</noscript>
 </body>
 </html>
