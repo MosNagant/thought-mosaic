@@ -2,7 +2,7 @@
 
 [打开浏览器 Demo](https://thought-mosaic-demo.fastlime130.chatgpt.site) · Windows、Mac 和手机均可使用，无需安装。源代码与本地启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步。
 
-界面以 Figma 的 **Low-fidelity wireframes / Interactive Prototype** 为准，保留英文文案、原始黑白灰布局、分类轮廓、图标和 Noto Sans SC 字体；不采用高保真页或中文重设计。
+基础界面沿用 Figma 的 **Low-fidelity wireframes / Interactive Prototype**；首页页头以用户确认的 **完整 → MF / 01 Record home（321:186）** 为准。保留英文文案、黑白灰布局、分类轮廓、图标和 Noto Sans SC 字体。
 
 依据 [Group05 Figma 原型](https://www.figma.com/design/Pjx45Twyn7aJrEpjT4hqSE/Group05?node-id=35-716) 实现的 SwiftUI 原生 iOS 灵感记录应用。最低 iOS 17，无第三方运行依赖，无后端账号。
 
@@ -107,6 +107,16 @@ bash scripts/test-ios.sh
 自动化通过不替代真机触摸、真实权限弹窗和用户可发现性测试。这些人工验证完成后，首轮 AI 只做板内候选关联和原因，仍由用户确认采用。
 
 ## 更新日志
+
+### 2026-11-18 · 按确认原稿恢复首页页头
+
+- iOS 与浏览器同步恢复「头像 + 问候语」在左、「Drafts + 设置」在右的完整页头，日期居中排列在下方；去掉独立的 Overview 胶囊。
+- 使用 Figma 首页原始头像资源与原有设置图标，保持 27pt 头像、80×28pt Drafts 胶囊及 22pt 齿轮；按钮保留 44pt 点击高度。
+- 头像和问候区点击后打开原有 Overview 侧栏；齿轮进入 Data and privacy，返回后仍在首页。Drafts 的多草稿流程保持不变。
+- 问候语、上传头像读取本地个人资料；不覆盖用户资料，没有上传头像时显示原稿头像。
+- 本次只调整页头，保留真实标签、records 数量和首页标签选择；Figma 原文件未修改。
+- 验证：浏览器实际流程和 360/402/1280px 宽度检查、5 项相关单元测试、2 项 iOS 首页 UI 回归均通过；iOS 真机签名构建成功，尚未覆盖安装到手机。
+- 对比截图：`output/home-header-2026-11-18/`，含原稿、修改前、两端新版及 Overview 侧栏。
 
 ### 2026-11-17 · 补齐 Drafts 与基础交互回归
 

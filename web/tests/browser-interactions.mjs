@@ -17,6 +17,10 @@ const heading = async text => page.getByRole('heading', { name: text, exact: tru
 try {
   await page.goto(process.env.MOSAIC_URL || 'http://127.0.0.1:4175/');
   await button('Add record').waitFor();
+  await button('Settings').click();
+  await heading('Data and privacy');
+  await button('Close').click();
+  assert.equal(await button('Settings').evaluate(el => el === document.activeElement), true);
   await button('Add record').click();
   await page.getByLabel('Record title', { exact: true }).fill('Interaction test');
   await page.getByLabel('Record text', { exact: true }).fill('First line\nSecond line kept.');

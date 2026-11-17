@@ -92,6 +92,10 @@ final class WorkspaceFlowTests: XCTestCase {
         let overview = app.buttons["homeOverview"]
         XCTAssertTrue(overview.waitForExistence(timeout:10))
         XCTAssertTrue(overview.isHittable)
+        app.buttons["homeSettings"].tap()
+        XCTAssertTrue(app.staticTexts["Data and privacy"].waitForExistence(timeout:5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(overview.waitForExistence(timeout:5))
         shot("overview-home-entry")
         overview.tap()
         XCTAssertTrue(app.staticTexts["Monthly record trend"].waitForExistence(timeout:5))

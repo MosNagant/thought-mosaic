@@ -9,6 +9,10 @@ struct RecordHomeView: View {
     @State private var pendingCapture: CaptureSession?
     let capture: (MosaicNote, CaptureEntry) -> Void
     let showOverview: () -> Void
+    private var greeting: String {
+        let name = store.archive.profile?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? "Hi, Gavin!" : "Hi, \(name)!"
+    }
     private let slots: [(asset: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat)] = [
         ("HomeCategoryDailyNotes",20,369,128,121), ("HomeCategoryIdeas",270,356,112,104),
         ("HomeCategoryTravel",76,477,149,111), ("HomeCategoryReading",232,479,138,111),
@@ -17,26 +21,36 @@ struct RecordHomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 0) {
                     Button(action:showOverview) {
-                        Text("Overview").font(MosaicFont.meta).frame(width:88,height:28)
-                            .background(MosaicTheme.subtle,in:Capsule()).frame(height:44)
-                    }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityIdentifier("homeOverview")
-                    Spacer()
+                        HStack(spacing: 11) {
+                            Group {
+                                if let avatar = store.archive.profile?.avatar, let url = store.repository.mediaURL(for: avatar) {
+                                    AttachmentImage(url:url,label:"Profile photo").clipShape(Circle())
+                                } else { Image("HomeAvatar").resizable().scaledToFit() }
+                            }.frame(width:27,height:27).accessibilityHidden(true)
+                            Text(greeting).font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).lineLimit(1)
+                        }.padding(.leading,7).frame(height:44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityValue(greeting)
+                        .accessibilityHint("Opens your recording activity sidebar").accessibilityIdentifier("homeOverview")
+                    Spacer(minLength:8)
                     NavigationLink { DraftsView(capture:capture) } label: {
                         HStack(spacing:4) {
                             Image("DraftIcon").accessibilityHidden(true)
                             Text("Drafts").font(MosaicFont.meta)
                         }.frame(width:80,height:28).background(MosaicTheme.subtle,in:Capsule()).frame(height:44)
-                    }.buttonStyle(.plain).accessibilityIdentifier("homeDrafts").accessibilityLabel("Drafts")
+                    }.buttonStyle(.plain).fixedSize().accessibilityIdentifier("homeDrafts").accessibilityLabel("Drafts")
                         .accessibilityValue("\(store.archive.allDrafts.count) unfinished records")
-                }.padding(.horizontal,35)
+                    NavigationLink { DataPrivacyView() } label: {
+                        Image("ProfileIconSettings").frame(width:44,height:44)
+                    }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("homeSettings")
+                }.padding(.trailing,-6).padding(.top,4).padding(.bottom,-9)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     VStack(spacing: 4) {
                         Text(String(Calendar.current.component(.day,from:context.date))).font(MosaicFont.text(72,"Bold",relativeTo: .largeTitle)).frame(height:72).lineSpacing(0)
                         Text(context.date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) + "  |  " + context.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US"))))
                             .font(MosaicFont.body).frame(minHeight:28)
-                    }.padding(.bottom,12)
+                    }.padding(.bottom,17)
                 }.frame(maxWidth:.infinity)
                 Rectangle().fill(MosaicTheme.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 16) {
