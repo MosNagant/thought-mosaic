@@ -92,6 +92,8 @@ struct OverviewView: View {
     @EnvironmentObject private var store: MosaicStore
     @State private var boards = false
     let capture: (MosaicNote, CaptureEntry) -> Void
+    var onClose: (() -> Void)? = nil
+    var browse: ((WorkspaceTab) -> Void)? = nil
     private let calendar = Calendar.current
     private var monthly: [(date: Date, count: Int)] {
         let now = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
@@ -108,13 +110,15 @@ struct OverviewView: View {
                 }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
                 if boards {
                     VStack(alignment: .leading, spacing: 14) { Text("Items across boards").font(.headline); ForEach(store.archive.visibleBoards) { board in HStack { Text(board.title).lineLimit(1); Spacer(); Text("\(board.cards.filter { c in store.archive.notes.contains { $0.id == c.noteID } }.count)").monospacedDigit() } }; if store.archive.visibleBoards.isEmpty { Text("No boards yet").foregroundStyle(.secondary) } }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
-                    NavigationLink("View my boards") { BoardsView(capture: capture) }.buttonStyle(MosaicButtonStyle())
+                    if let browse { Button("View my boards") { browse(.boards) }.buttonStyle(MosaicButtonStyle()) }
+                    else { NavigationLink("View my boards") { BoardsView(capture: capture) }.buttonStyle(MosaicButtonStyle()) }
                 } else {
                     activity
-                    NavigationLink("View all records") { LibraryView(capture: capture) }.buttonStyle(MosaicButtonStyle())
+                    if let browse { Button("View all records") { browse(.find) }.buttonStyle(MosaicButtonStyle()) }
+                    else { NavigationLink("View all records") { LibraryView(capture: capture) }.buttonStyle(MosaicButtonStyle()) }
                 }
             }.padding(20)
-        }.wireframePage("Record overview").background(MosaicTheme.canvas)
+        }.wireframePage("Record overview", onClose: onClose).background(MosaicTheme.canvas)
     }
     private func stat(_ text: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View { Button(action: action) { VStack(alignment: .leading, spacing: 6) { Text(text).font(.headline); Text("\(count)").font(.largeTitle.bold()) }.frame(maxWidth: .infinity, alignment: .leading).padding(20).frame(height:160).background {Image(selected ? "Wf2001644FrontFolderContinuousBody" : "Wf2001644RearFolderRaisedTab").resizable().scaledToFill()} }.buttonStyle(.plain) }
     private var activity: some View {

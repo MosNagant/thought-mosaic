@@ -132,15 +132,22 @@ struct WireframeChromeHiddenKey: PreferenceKey {
 }
 struct WireframePageHeader: ViewModifier {
     let title: String
+    var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     func body(content: Content) -> some View {
         content.toolbar(.hidden,for:.navigationBar).preference(key:WireframeChromeHiddenKey.self,value:true)
             .safeAreaInset(edge:.top,spacing:0) {
                 HStack {
-                    Button { dismiss() } label:{ Image("Wf2001612IconBack").frame(width:44,height:44).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16)) }.accessibilityLabel("Back")
-                    Spacer(); Text(title).font(MosaicFont.page); Spacer();Color.clear.frame(width:44,height:44)
+                    if let onClose {
+                        Text(title).font(MosaicFont.page)
+                        Spacer()
+                        Button("Close", action: onClose).font(MosaicFont.label).frame(minWidth:44,minHeight:44).accessibilityIdentifier("closeHomeOverview")
+                    } else {
+                        Button { dismiss() } label:{ Image("Wf2001612IconBack").frame(width:44,height:44).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16)) }.accessibilityLabel("Back")
+                        Spacer(); Text(title).font(MosaicFont.page); Spacer();Color.clear.frame(width:44,height:44)
+                    }
                 }.padding(.horizontal,20).padding(.top,8).padding(.bottom,20).background(.white)
             }
     }
 }
-extension View { func wireframePage(_ title:String) -> some View { modifier(WireframePageHeader(title:title)) } }
+extension View { func wireframePage(_ title:String, onClose: (() -> Void)? = nil) -> some View { modifier(WireframePageHeader(title:title,onClose:onClose)) } }

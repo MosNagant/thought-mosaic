@@ -8,6 +8,37 @@ final class WorkspaceFlowTests: XCTestCase {
         app.launch()
     }
     private func shot(_ name:String) {let a=XCTAttachment(screenshot:app.screenshot());a.name=name;a.lifetime = .keepAlways;add(a)}
+    func testHomeOverviewOpensClosesAndHandsOffEditing() {
+        let overview = app.buttons["homeOverview"]
+        XCTAssertTrue(overview.waitForExistence(timeout:10))
+        XCTAssertTrue(overview.isHittable)
+        shot("overview-home-entry")
+        overview.tap()
+        XCTAssertTrue(app.staticTexts["Monthly record trend"].waitForExistence(timeout:5))
+        shot("overview-drawer")
+        app.buttons["closeHomeOverview"].tap()
+        XCTAssertTrue(overview.waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["newNote"].isHittable)
+        overview.tap()
+        // The drawer must dismiss horizontally without changing the home tab.
+        app.descendants(matching: .any)["overviewDrawer"].firstMatch.swipeRight()
+        XCTAssertTrue(overview.waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
+        overview.tap()
+        app.buttons["overviewBackdrop"].coordinate(withNormalizedOffset: CGVector(dx:0.02,dy:0.5)).tap()
+        XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
+        overview.tap()
+        let all = app.buttons["View all records"]
+        for _ in 0..<3 { if all.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
+        all.tap()
+        XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
+        app.buttons["findList"].tap()
+        app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'note-' AND label CONTAINS %@", "Graduation show poster")).firstMatch.tap()
+        app.buttons["editRecord"].tap()
+        XCTAssertTrue(app.buttons["exitEditor"].waitForExistence(timeout:5))
+        app.buttons["exitEditor"].tap()
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout:5))
+    }
     func testOriginalPagesAndBoardReturnRoute() {
         XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout:10));shot("wireframe-record")
         app.buttons["tab-find"].tap();XCTAssertTrue(app.buttons["tag-group-Poster"].exists);shot("wireframe-find")
@@ -24,10 +55,12 @@ final class WorkspaceFlowTests: XCTestCase {
     func testHomeTagsSelectionPersistsAndRecordsOpen() {
         XCTAssertTrue(app.buttons["home-tag-Poster"].waitForExistence(timeout:10))
         app.buttons["home-tag-Poster"].tap()
+        shot("tag-record-list")
         app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'tag-record-' AND label CONTAINS %@", "Graduation show poster")).firstMatch.tap()
         XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout:5))
         app.buttons["Back"].firstMatch.tap(); app.buttons["Back"].firstMatch.tap()
         app.buttons["editHomeTags"].tap()
+        shot("home-tag-picker")
         app.buttons["home-select-Poster"].tap()
         app.buttons["saveHomeTags"].tap()
         XCTAssertFalse(app.buttons["home-tag-Poster"].exists)

@@ -8,6 +8,7 @@ struct RecordHomeView: View {
     @State private var choosingHomeTags = false
     @State private var pendingCapture: CaptureSession?
     let capture: (MosaicNote, CaptureEntry) -> Void
+    let showOverview: () -> Void
     private let slots: [(asset: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat)] = [
         ("HomeCategoryDailyNotes",20,369,128,121), ("HomeCategoryIdeas",270,356,112,104),
         ("HomeCategoryTravel",76,477,149,111), ("HomeCategoryReading",232,479,138,111),
@@ -22,7 +23,16 @@ struct RecordHomeView: View {
                         Text(context.date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) + "  |  " + context.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US"))))
                             .font(MosaicFont.body)
                     }.padding(.top, 18).padding(.bottom, 23)
-                }
+                }.frame(maxWidth: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        Button(action: showOverview) {
+                            VStack(spacing: 3) {
+                                Image("ProfileIconChart").accessibilityHidden(true)
+                                Text("Overview").font(MosaicFont.text(11, relativeTo: .caption2))
+                            }.frame(width: 64, height: 56).background(MosaicTheme.subtle, in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain).padding(.top, 8)
+                            .accessibilityLabel("Record overview").accessibilityIdentifier("homeOverview")
+                    }
                 Rectangle().fill(MosaicTheme.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("A falling leaf holds the turning world and its quiet thoughts.")
@@ -160,5 +170,45 @@ struct HomeTagsSheet: View {
                     }
                 }
         }.onAppear { chosen = store.archive.visibleHomeTags }.presentationDragIndicator(.visible)
+    }
+}
+
+
+struct HomeOverviewDrawer: View {
+    @Binding var isPresented: Bool
+    let capture: (MosaicNote, CaptureEntry) -> Void
+    let browse: (WorkspaceTab) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var dragOffset: CGFloat = 0
+    private func close() { isPresented = false }
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .trailing) {
+                if isPresented {
+                    Button(action: close) { Color.black.opacity(0.2).ignoresSafeArea() }
+                        .buttonStyle(.plain).accessibilityLabel("Dismiss overview")
+                        .accessibilityIdentifier("overviewBackdrop").transition(.opacity)
+                    OverviewView(capture: capture, onClose: close, browse: { tab in close(); browse(tab) })
+                        .frame(width: min(geometry.size.width - 32, 402), height: geometry.size.height)
+                        .background(MosaicTheme.canvas)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24))
+                        .shadow(color: .black.opacity(0.1), radius: 12, x: -4)
+                        .offset(x: max(0, dragOffset))
+                        .simultaneousGesture(DragGesture(minimumDistance: 24)
+                            .updating($dragOffset) { value, state, _ in
+                                if value.translation.width > abs(value.translation.height) { state = value.translation.width }
+                            }
+                            .onEnded { value in
+                                if value.translation.width > 80 && value.translation.width > abs(value.translation.height) { close() }
+                            })
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape, close)
+                        .accessibilityIdentifier("overviewDrawer")
+                        .transition(.move(edge: .trailing))
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: isPresented)
+        }.allowsHitTesting(isPresented)
     }
 }

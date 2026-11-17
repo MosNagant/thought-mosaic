@@ -32,12 +32,13 @@ struct RootView: View {
     @State private var launched = false
     @State private var savedToast = false
     @State private var chromeHidden = false
+    @State private var overviewOpen = false
     @State private var selectedTab: WorkspaceTab = .record
     var body: some View {
         VStack(spacing:0) {
           ZStack {
             switch selectedTab {
-            case .record: NavigationStack { RecordHomeView(capture:open) }
+            case .record: NavigationStack { RecordHomeView(capture:open, showOverview:{ overviewOpen = true }) }
             case .find: NavigationStack { LibraryView(capture:open) }
             case .boards: NavigationStack { BoardsView(capture:open,openProfile:{selectedTab = .profile}) }
             case .profile: NavigationStack { ProfileView(capture:open) }
@@ -49,6 +50,8 @@ struct RootView: View {
         .onPreferenceChange(WireframeChromeHiddenKey.self) { chromeHidden = $0 }
         .alert("Notice", isPresented: Binding(get: { store.message != nil && session == nil }, set: { if !$0 { store.message = nil } })) { Button("OK") { store.message = nil } } message: { Text(store.message ?? "") }
         .overlay(alignment:.bottom) { if savedToast { Text("Saved successfully").font(MosaicFont.label).padding(.horizontal,24).padding(.vertical,14).background(MosaicTheme.ink,in:Capsule()).foregroundStyle(.white).padding(.bottom,112).accessibilityIdentifier("savedToast") } }
+        .accessibilityHidden(overviewOpen)
+        .overlay { HomeOverviewDrawer(isPresented: $overviewOpen, capture: open, browse: { selectedTab = $0 }) }
         .fullScreenCover(item: $session, onDismiss: resumePendingEntry) { value in
             CaptureView(note: value.note, entry: value.entry)
         }
@@ -81,6 +84,7 @@ struct RootView: View {
     }
 
     private func open(note: MosaicNote, entry: CaptureEntry) {
+        overviewOpen = false
         session = CaptureSession(note: note, entry: entry)
     }
     private func resumePendingEntry() {

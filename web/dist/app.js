@@ -45,7 +45,7 @@ function editableUnsaved() { return ['editor','review'].includes(state.view) && 
 function render() {
   releaseURLs(); app.onclick=null;
   app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
-  if (state.view === 'profile') bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
+  if (['home','profile'].includes(state.view)) bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
   if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>{state.detailReturn='board';state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
   if(state.view==='review')$('#note-category')?.addEventListener('change',e=>{state.note.category=e.target.value;scheduleDraft();});
   if (state.view === 'library') {
@@ -127,7 +127,7 @@ function openDialog(content, { className = '', cleanup = null } = {}) {
 function closeDialog() { if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; } dialog.close(); dialog.innerHTML = ''; if (dialogReturnFocus?.isConnected) dialogReturnFocus.focus({ preventScroll: true }); }
 function dialogHeader(text) { return `<div class="dialog-header"><h2 id="dialog-title">${esc(text)}</h2><button class="icon-btn" data-dialog="close" aria-label="Close">${icon('close')}</button></div>`; }
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
-dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); });
+dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); else if (event.target===dialog && dialog.classList.contains('overview-drawer')) { const rect=dialog.getBoundingClientRect(); if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)closeDialog(); } });
 async function returnFromEditor(){await refresh();state.view=state.editorReturn||'home';if(state.view==='detail')state.note=structuredClone(state.notes.find(n=>n.id===state.editorReturnNote));if(state.view==='detail'&&!state.note)state.view='library';render();}
 async function requestExit(next = returnFromEditor) {
   if (state.busy) { notify('Processing an attachment. Please wait.'); return; }
