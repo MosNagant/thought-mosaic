@@ -115,7 +115,9 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
 public struct MosaicArchive: Codable, Equatable, Sendable {
     public var schemaVersion: Int = 2
     public var notes: [MosaicNote] = []
+    /// The latest draft retains the legacy archive key for existing installations.
     public var draft: MosaicNote?
+    public var additionalDrafts: [MosaicNote]?
     public var boards: [MosaicBoard]?
     public var profile: MosaicProfile?
     public var customTags: [String]?
@@ -123,6 +125,31 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
     public var homeTags: [String]?
     public var trash: [MosaicNote]?
     public init() {}
+
+    public var allDrafts: [MosaicNote] {
+        var seen = Set<UUID>()
+        return ((draft.map { [$0] } ?? []) + (additionalDrafts ?? []))
+            .filter { seen.insert($0.id).inserted }
+            .enumerated().sorted { a, b in
+                a.element.updatedAt == b.element.updatedAt ? a.offset < b.offset : a.element.updatedAt > b.element.updatedAt
+            }.map(\.element)
+    }
+    public mutating func replaceDrafts(_ values: [MosaicNote]) {
+        draft = values.first
+        additionalDrafts = Array(values.dropFirst())
+        let ordered = allDrafts
+        draft = ordered.first
+        additionalDrafts = Array(ordered.dropFirst())
+    }
+    public mutating func keepDraft(_ value: MosaicNote, now: Date = Date()) {
+        guard value.hasContent else { removeDraft(value.id); return }
+        var next = value
+        next.updatedAt = now
+        replaceDrafts([next] + allDrafts.filter { $0.id != value.id })
+    }
+    public mutating func removeDraft(_ id: UUID) {
+        replaceDrafts(allDrafts.filter { $0.id != id })
+    }
 
     public var recentTags: [String] {
         MosaicNote.normalizedTags(notes.sorted { $0.updatedAt > $1.updatedAt }.flatMap(\.tags) + allTags)
@@ -137,13 +164,14 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
         customTags = MosaicNote.normalizedTags((customTags ?? []) + note.tags)
         notes.removeAll { $0.id == note.id }
         notes.insert(note, at: 0)
-        if draft?.id == note.id { draft = nil }
+        removeDraft(note.id)
     }
 
     public mutating func setFavorite(_ favorite: Bool, for id: UUID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[index].isFavorite = favorite
         if draft?.id == id { draft?.isFavorite = favorite }
+        for i in (additionalDrafts ?? []).indices where additionalDrafts?[i].id == id { additionalDrafts?[i].isFavorite = favorite }
     }
 
     public mutating func setTags(_ tags: [String], for id: UUID) {
@@ -152,6 +180,7 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
         notes[index].tags = MosaicNote.normalizedTags(tags)
         customTags = MosaicNote.normalizedTags((customTags ?? []) + notes[index].tags)
         if draft?.id == id { draft?.tags = notes[index].tags }
+        for i in (additionalDrafts ?? []).indices where additionalDrafts?[i].id == id { additionalDrafts?[i].tags = notes[index].tags }
     }
 }
 

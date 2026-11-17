@@ -71,7 +71,7 @@ public extension MosaicArchive {
         guard var note = notes.first(where: { $0.id == id }) else { return }
         customTags = allTags
         note.deletedAt = now; notes.removeAll { $0.id == id }; trash = (trash ?? []).filter { $0.id != id } + [note]
-        if draft?.id == id { draft = nil }
+        removeDraft(id)
     }
     mutating func restoreNote(_ id: UUID) {
         guard var note = trash?.first(where: { $0.id == id }) else { return }
@@ -87,6 +87,7 @@ public extension MosaicArchive {
         for i in notes.indices { notes[i].tags = tags(notes[i].tags) }
         for i in (trash ?? []).indices { let value = tags(trash?[i].tags ?? []); trash?[i].tags = value }
         if draft != nil { let value = tags(draft?.tags ?? []); draft?.tags = value }
+        for i in (additionalDrafts ?? []).indices { let value = tags(additionalDrafts?[i].tags ?? []); additionalDrafts?[i].tags = value }
         customTags = tags(customTags ?? [])
         if let selected = homeTags { homeTags = tags(selected) }
     }

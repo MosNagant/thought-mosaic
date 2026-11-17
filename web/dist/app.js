@@ -5,7 +5,7 @@ import { importWorkspace, seedWireframeExamples } from './model.js';
 import { boardsMarkup, canvasMarkup, bindBoards } from './boards.js';
 import { newBoard, addBoardCard, updateWorkspace, changeBoard } from './model.js';
 import { structuredEditor, structuredContent, bindStructuredEditor, openSketch, extractText } from './editor-tools.js';
-import { homeMarkup, workspaceNav, categoryPicker, findHeader, tagGroupsMarkup, detailMarkup, designIcon } from './workspace.js';
+import { draftsMarkup, homeMarkup, workspaceNav, categoryPicker, findHeader, tagGroupsMarkup, detailMarkup, designIcon } from './workspace.js';
 import { CATEGORIES, categoryOf, filterNotes, updateNoteMetadata } from './model.js';
 import { ENTRY_PLANS, ENTRY_ORDER, entriesMarkup, makeDemoScreenshot } from './entries.js';
 import { DEFAULT_TAGS, normalizeTags, newNote, hasContent, title, signature, matches, readArchive, putDraft, removeDraft, saveNote, deleteNote, importNotes } from './model.js';
@@ -44,7 +44,7 @@ function editableUnsaved() { return ['editor','review'].includes(state.view) && 
 
 function render() {
   releaseURLs(); app.onclick=null;
-  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
+  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='drafts'?draftsMarkup(state.drafts,url):state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail','drafts'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
   if (['home','profile'].includes(state.view)) bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
   if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>{state.detailReturn='board';state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
   if(state.view==='review')$('#note-category')?.addEventListener('change',e=>{state.note.category=e.target.value;scheduleDraft();});
@@ -82,10 +82,10 @@ function cardsMarkup() {
 }
 function renderCards() { if (!$('#note-grid')) return; releaseURLs(); $('#note-grid').innerHTML=cardsMarkup(); $('#result-count').textContent=` / ${filteredNotes().length}`; }
 function editorMarkup() {
-  return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>New record</h1><button id="save-note" class="btn primary" data-action="review" ${hasContent(state.note)?'':'disabled'}>Save</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
+  return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="review" ${hasContent(state.note)?'':'disabled'}>Save</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
 }
 function reviewMarkup() {
- return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>New record</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div>${categoryPicker(state.note)}</section></section>`;
+ return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div>${categoryPicker(state.note)}</section></section>`;
 }
 function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}Add tag</button>`; }
 function renderAttachments() {
@@ -151,8 +151,13 @@ async function save() {
     clearTimeout(draftTimer); await draftQueue.catch(() => {});
     const saved = await saveNote(state.note, state.baseUpdatedAt);
     if(state.captureBoard)await changeBoard(state.captureBoard,b=>addBoardCard(b,saved.id));
-    pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt; state.view = state.captureBoard?'board':'home';state.captureBoard=null;
-    await refresh(); channel?.postMessage('changed'); render(); notify('Saved successfully'); window.scrollTo(0, 0);
+    const editingSavedRecord = !!state.baseUpdatedAt;
+    pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt;
+    if (state.captureBoard) { state.view = 'board'; await refresh(); render(); }
+    else if (editingSavedRecord) await returnFromEditor();
+    else { state.view = 'home'; await refresh(); render(); }
+    state.captureBoard = null;
+    channel?.postMessage('changed'); notify('Saved successfully'); window.scrollTo(0, 0);
   } catch (e) { report(e); updateDraftStatus('Not saved. Your content is still here.'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').textContent = 'Save'; }
 }
 
@@ -314,7 +319,7 @@ $('#backup-picker').addEventListener('change', async event => {
     if (file.size > 100 * 1024 * 1024) throw new Error('Choose a backup file under 100 MB.');
     const backup = decodeBackup(await file.text());
     if (state.view === 'editor') await persistDraft();
-    openDialog(`${dialogHeader('Import as separate copies？')}<div class="dialog-body"><p>${backup.notes.length}  records (including drafts and recently deleted)、${backup.boards.length}  boards. Existing records and profile details will be kept.</p><button class="btn primary" id="confirm-import">Import backup</button><button class="btn" data-dialog="close">Cancel</button></div>`);
+    openDialog(`${dialogHeader('Import as separate copies？')}<div class="dialog-body"><p>${backup.notes.length} records (including recently deleted), ${backup.drafts.length} drafts and ${backup.boards.length} boards. Existing records and profile details will be kept.</p><button class="btn primary" id="confirm-import">Import backup</button><button class="btn" data-dialog="close">Cancel</button></div>`);
     $('#confirm-import').onclick=async()=>{try{await importWorkspace(backup);closeDialog();await refresh();if(state.view!=='editor')render();channel?.postMessage('changed');notify('Backup imported as separate copies.');}catch(error){report(error);}};
 
   } catch (error) { report(error instanceof SyntaxError ? new Error('Could not read the backup. Choose a complete JSON backup file.') : error); }
@@ -353,7 +358,9 @@ app.addEventListener('click', async event => {
       case 'category': await requestExit(() => goLibrary('all', '', button.dataset.category)); break;
       case 'new-category': await requestExit(() => openEditor({...newNote(),category:state.category || 'daily'})); break;
       case 'done': case 'all': await requestExit(() => goLibrary('all')); break;
-      case 'drafts': await requestExit(() => goLibrary('drafts')); break;
+      case 'drafts': await requestExit(async()=>{state.draftsReturn=state.view==='library'?'library':'home';await refresh();state.view='drafts';render();window.scrollTo(0,0);});break;
+      case 'drafts-back':state.view=state.draftsReturn||'home';render();break;
+      case 'open-draft':{const draft=state.drafts.find(n=>n.id===button.dataset.id);if(draft)await openEditor(draft,draft.baseUpdatedAt);break;}
       case 'filter-tag': state.tagMenu=false; await requestExit(() => goLibrary('all', button.dataset.tag)); break;
       case 'new': await requestExit(() => openEditor()); break;
       case 'capture-new': await requestExit(async () => { await openEditor(); await openCamera(); }); break;

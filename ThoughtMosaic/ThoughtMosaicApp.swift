@@ -33,15 +33,17 @@ struct RootView: View {
     @State private var savedToast = false
     @State private var chromeHidden = false
     @State private var overviewOpen = false
+    @State private var editingSavedRecord = false
+    @State private var recordNavigationID = UUID()
     @State private var selectedTab: WorkspaceTab = .record
     var body: some View {
         VStack(spacing:0) {
           ZStack {
             switch selectedTab {
-            case .record: NavigationStack { RecordHomeView(capture:open, showOverview:{ overviewOpen = true }) }
+            case .record: NavigationStack { RecordHomeView(capture:open, showOverview:{ overviewOpen = true }) }.id(recordNavigationID)
             case .find: NavigationStack { LibraryView(capture:open) }
             case .boards: NavigationStack { BoardsView(capture:open,openProfile:{selectedTab = .profile}) }
-            case .profile: NavigationStack { ProfileView(capture:open) }
+            case .profile: NavigationStack { ProfileView(capture:open, browse:{ selectedTab = $0 }) }
             }
           }.frame(maxWidth:.infinity,maxHeight:.infinity)
           if !chromeHidden { WireframeNavigation(selection: $selectedTab) }
@@ -85,10 +87,17 @@ struct RootView: View {
 
     private func open(note: MosaicNote, entry: CaptureEntry) {
         overviewOpen = false
-        session = CaptureSession(note: note, entry: entry)
+        editingSavedRecord = store.archive.notes.contains { $0.id == note.id }
+        let draft = store.archive.allDrafts.first { $0.id == note.id }
+        session = CaptureSession(note: draft ?? note, entry: entry)
     }
     private func resumePendingEntry() {
-        if store.savedSuccessfully { store.savedSuccessfully=false; selectedTab = .record; savedToast=true; Task { try? await Task.sleep(for:.seconds(3)); savedToast=false } }
+        if store.savedSuccessfully {
+            store.savedSuccessfully = false
+            if !editingSavedRecord { selectedTab = .record; recordNavigationID = UUID() }
+            savedToast = true
+            Task { try? await Task.sleep(for:.seconds(3)); savedToast = false }
+        }
 
         guard let entry = store.requestedEntry else { return }
         store.requestedEntry = nil

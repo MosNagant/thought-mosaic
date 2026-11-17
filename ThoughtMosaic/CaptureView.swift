@@ -46,7 +46,7 @@ struct CaptureView: View {
             VStack(spacing: 0) {
                 HStack {
                     Button { if reviewing { reviewing = false } else { requestExit() } } label: { Image("Wf200862IconBack").frame(width:44,height:44).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16)) }.accessibilityIdentifier("exitEditor").accessibilityLabel("Back")
-                    Spacer(); Text("New record").font(MosaicFont.page); Spacer()
+                    Spacer(); Text(isSavedNote ? "Edit record" : "New record").font(MosaicFont.page); Spacer()
                     Button(action: save) { Group { if reviewing { Image(systemName:"checkmark") } else { Text("Save") } }.font(MosaicFont.label).foregroundStyle(.white).frame(width:76,height:44).background(MosaicTheme.ink,in:RoundedRectangle(cornerRadius:16)) }
                         .disabled(!note.hasContent || audio.isRecording || importing || requestingAudio).accessibilityIdentifier("saveNote").accessibilityLabel(reviewing ? "Confirm and save" : "Save")
                 }.padding(.horizontal,20).padding(.top,8).padding(.bottom,20)
@@ -76,7 +76,7 @@ struct CaptureView: View {
         .sheet(item: $sheet, onDismiss: { if let tool = pendingTool { pendingTool = nil; performTool(tool) } }) { value in
             switch value {
             case .tags:
-                TagSheet(selected: note.tags, recent: store.archive.recentTags) { note.tags = $0 }
+                TagSheet(selected: note.tags, recent: store.archive.recentTags, available: store.archive.allTags) { note.tags = $0 }
             case .add: addPanel
             case .drawing: SketchSheet { addImage($0, kind: .drawing) }
             case .scan: ScanSheet(finish: { images in images.forEach { addImage($0, kind: .photo) }; sheet = nil }, failed: { error in sheet = nil; if let error { store.message = error.localizedDescription } })

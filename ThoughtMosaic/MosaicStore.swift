@@ -45,15 +45,12 @@ final class MosaicStore: ObservableObject {
 
     @discardableResult
     func keepDraft(_ note: MosaicNote) -> Bool {
-        update {
-            if note.hasContent { $0.draft = note }
-            else if $0.draft?.id == note.id { $0.draft = nil }
-        }
+        update { $0.keepDraft(note) }
     }
 
     @discardableResult
     func discardDraft(id: UUID) -> Bool {
-        update { if $0.draft?.id == id { $0.draft = nil } }
+        update { $0.removeDraft(id) }
     }
 
     @discardableResult

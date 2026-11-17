@@ -23,8 +23,8 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 14) {
                 searchBar
                 tagBar.zIndex(2)
-                if let draft = store.archive.draft {
-                    Button { capture(draft, .direct) } label: { Label("Resume draft · \(draft.title)", systemImage: "doc.text").font(.subheadline).lineLimit(1) }
+                if !store.archive.allDrafts.isEmpty {
+                    NavigationLink { DraftsView(capture:capture) } label: { Label("Drafts · \(store.archive.allDrafts.count)", systemImage: "doc.text").font(.subheadline).lineLimit(1) }
                         .accessibilityIdentifier("resumeDraft")
                 }
                 if filter.favoritesOnly { Label("Favorites only", systemImage: "star.fill").font(.caption) }
@@ -40,7 +40,7 @@ struct LibraryView: View {
                                                 else { HStack(alignment:.bottom,spacing:4) { RoundedRectangle(cornerRadius:16).fill(MosaicTheme.placeholder);RoundedRectangle(cornerRadius:16).fill(Color(white:243/255)).frame(height:tag == "Shows" ? 66 : 88) } }
                                             }.frame(height:tag == "Shows" ? 94 : 126).padding(.bottom,8)
                                             Text(tag).font(MosaicFont.label)
-                                            Text("\(store.archive.notes.filter { $0.tags.contains(tag) }.count) records").font(MosaicFont.meta)
+                                            Text("\(store.archive.records(tag: tag).count) records").font(MosaicFont.meta)
                                         }.padding(12).padding(.top,4).frame(maxWidth:.infinity,alignment:.leading)
                                             .background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:24))
                                     }.buttonStyle(.plain).accessibilityIdentifier("tag-group-\(tag)")
@@ -62,7 +62,7 @@ struct LibraryView: View {
                     }.padding(.top,30)
                 }
             }.padding(20).frame(maxWidth: 440).frame(maxWidth: .infinity)
-        }.background(MosaicTheme.canvas)
+        }.scrollDismissesKeyboard(.interactively).background(MosaicTheme.canvas)
             .navigationTitle("Find").navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden,for:.navigationBar)
             .toolbar {
@@ -71,10 +71,9 @@ struct LibraryView: View {
                         .accessibilityLabel("New record").accessibilityIdentifier("newNote")
                 }
             }
-            .navigationDestination(for: UUID.self) { id in MosaicNoteDetailView(noteID: id, capture: capture) }
             .alert("Move to recently deleted？", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } })) { Button("Delete record", role: .destructive) { if let deletingNote { store.update { $0.trashNote(deletingNote.id) } }; deletingNote = nil }; Button("Cancel", role: .cancel) { deletingNote = nil } } message: { Text("You can restore this record within 30 days.") }
             .sheet(item: $boarding) { AddToBoardSheet(note: $0) }
-            .sheet(item: $tagging) { note in TagSheet(selected: note.tags, recent: store.archive.recentTags) { store.tags($0, for: note) } }
+            .sheet(item: $tagging) { note in TagSheet(selected: note.tags, recent: store.archive.recentTags, available: store.archive.allTags) { store.tags($0, for: note) } }
             .sheet(isPresented: $showGuide) { ShortcutGuideView() }
             .sheet(isPresented: $showEntryLab, onDismiss: {
                 if let pending = pendingCapture { pendingCapture = nil; capture(pending.note, pending.entry) }
@@ -118,7 +117,8 @@ struct LibraryView: View {
                 .background(listLayout ? MosaicTheme.subtle : .clear, in: Circle()).accessibilityLabel("List view").accessibilityIdentifier("findList")
         }.overlay(alignment:.topLeading) {
             if showTagMenu {
-                VStack(spacing:0) {
+                ScrollView {
+                  VStack(spacing:0) {
                     ForEach(["All"] + tags, id: \.self) { tag in
                         Button {
                             filter.tag = tag == "All" ? nil : tag
@@ -129,12 +129,13 @@ struct LibraryView: View {
                                 .background((filter.tag ?? "All") == tag ? MosaicTheme.subtle : .clear,in:RoundedRectangle(cornerRadius:16)).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
-                }.padding(8).background(MosaicTheme.line,in:RoundedRectangle(cornerRadius:24)).shadow(color:.black.opacity(0.12),radius:3,y:3).offset(y:52)
+                  }
+                }.frame(width:136, height:min(CGFloat(tags.count + 1) * 51, 255)).padding(8).background(MosaicTheme.line,in:RoundedRectangle(cornerRadius:24)).shadow(color:.black.opacity(0.12),radius:3,y:3).offset(y:52)
             }
         }
     }
     private func noteLink(_ note: MosaicNote, row: Bool) -> some View {
-        NavigationLink(value: note.id) { MosaicNoteCard(note: note, row: row, height:[238,186,148,200][(notes.firstIndex(where:{$0.id == note.id}) ?? 0) % 4]) }
+        NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: capture) } label: { MosaicNoteCard(note: note, row: row, height:[238,186,148,200][(notes.firstIndex(where:{$0.id == note.id}) ?? 0) % 4]) }
             .buttonStyle(.plain).accessibilityIdentifier("note-\(note.id)")
             .contextMenu {
                 Button { tagging = note } label: { Label("Edit tags", image: "ActionIconTag") }
@@ -189,14 +190,15 @@ struct MosaicNoteDetailView: View {
                             Spacer()
                             Button { store.favorite(note) } label:{Image("ActionIconStar").frame(width:44,height:44).background(note.isFavorite == true ? MosaicTheme.line : .clear,in:Circle())}.accessibilityLabel(note.isFavorite == true ? "Remove favorite" : "Favorite record").accessibilityIdentifier("favoriteRecord")
                         }.padding(.horizontal,20).padding(.top,8).padding(.bottom,20)
-                        ZStack {
-                            MosaicTheme.placeholder
+                        VStack(spacing: 12) {
+                            if note.attachments.isEmpty { MosaicTheme.placeholder.frame(height:410) }
                             ForEach(note.attachments) { attachment in
-                                if attachment.kind == .audio,let url=store.repository.mediaURL(for:attachment) { Button(audio.playingID == attachment.id ? "Stop playing" : "Play audio") { do { try audio.play(attachment,at:url) } catch { store.message=error.localizedDescription } } }
-                                else if attachment.kind == .file,let url=store.repository.mediaURL(for:attachment) { ShareLink(item:url) { Label(attachment.label,systemImage:"doc") } }
-                                else if let url=store.repository.mediaURL(for:attachment) { AttachmentImage(url:url,label:attachment.label) }
+                                if attachment.kind == .audio,let url=store.repository.mediaURL(for:attachment) { Button(audio.playingID == attachment.id ? "Stop playing" : "Play audio") { do { try audio.play(attachment,at:url) } catch { store.message=error.localizedDescription } }.frame(minHeight:44).padding(.bottom,26) }
+                                else if attachment.kind == .file,let url=store.repository.mediaURL(for:attachment) { ShareLink(item:url) { Label(attachment.label,systemImage:"doc").frame(minHeight:44) }.padding(.bottom,26) }
+                                else if let url=store.repository.mediaURL(for:attachment) { AttachmentImage(url:url,label:attachment.label).frame(height:410) }
+                                else { MosaicTheme.placeholder.frame(height:410).accessibilityLabel(attachment.label) }
                             }
-                        }.frame(height:410)
+                        }.accessibilityIdentifier("recordMaterials")
                         VStack(alignment:.leading,spacing:20) {
                             HStack(alignment:.top) {
                                 Text(note.title).font(MosaicFont.title).frame(maxWidth:.infinity,alignment:.leading)

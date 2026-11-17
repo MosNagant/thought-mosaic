@@ -7,17 +7,19 @@ struct TagSheet: View {
     @State private var detent: PresentationDetent = .height(370)
     @FocusState private var editingQuery: Bool
     let recent: [String]
+    let available: [String]
     let onDone: ([String]) -> Void
 
-    init(selected: [String], recent: [String], onDone: @escaping ([String]) -> Void) {
+    init(selected: [String], recent: [String], available: [String] = [], onDone: @escaping ([String]) -> Void) {
         _chosen = State(initialValue: selected)
         self.recent = recent
+        self.available = available
         self.onDone = onDone
     }
 
     private var cleaned: String { String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)) }
     private var tags: [String] {
-        MosaicNote.normalizedTags(recent + chosen).filter { cleaned.isEmpty || $0.localizedCaseInsensitiveContains(cleaned) }
+        MosaicNote.normalizedTags(recent + available + chosen).filter { cleaned.isEmpty || $0.localizedCaseInsensitiveContains(cleaned) }
     }
 
     var body: some View {
@@ -30,7 +32,7 @@ struct TagSheet: View {
                         .submitLabel(.done).onSubmit(createTag)
                         .focused($editingQuery)
                         .accessibilityIdentifier("tagSearch")
-                    Text(cleaned.isEmpty ? "Recent tags" : "Search results").font(.subheadline.bold())
+                    Text(cleaned.isEmpty ? "Your tags" : "Search results").font(.subheadline.bold())
                     TagFlow(spacing: 10) {
                         ForEach(tags, id: \.self) { tag in
                             Button { toggle(tag) } label: { TagChip(text: tag, selected: isChosen(tag)) }

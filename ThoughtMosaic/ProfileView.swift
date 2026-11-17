@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ProfileView: View {
     @EnvironmentObject private var store: MosaicStore
     let capture: (MosaicNote, CaptureEntry) -> Void
+    let browse: (WorkspaceTab) -> Void
     private var profile: MosaicProfile { store.archive.profile ?? MosaicProfile() }
     var body: some View {
         ScrollView {
@@ -39,7 +40,7 @@ struct ProfileView: View {
                     }.padding(12).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:24))
                 }.buttonStyle(.plain).accessibilityIdentifier("editProfileLink").padding(.bottom,20)
                 VStack(spacing:4) {
-                    profileLink("Record overview",asset:"ProfileIconChart",count:store.archive.notes.count) { OverviewView(capture:capture) }
+                    profileLink("Record overview",asset:"ProfileIconChart",count:store.archive.notes.count) { OverviewView(capture:capture, browse:browse) }
                     profileLink("Tag management",asset:"ProfileIconTag",count:store.archive.allTags.count) { TagManagementView(capture:capture) }
                     profileLink("Recently deleted",asset:"ProfileIconTrash") { TrashView() }
                     profileLink("Data and privacy",asset:"ProfileIconShield") { DataPrivacyView() }
@@ -93,7 +94,7 @@ struct OverviewView: View {
     @State private var boards = false
     let capture: (MosaicNote, CaptureEntry) -> Void
     var onClose: (() -> Void)? = nil
-    var browse: ((WorkspaceTab) -> Void)? = nil
+    let browse: (WorkspaceTab) -> Void
     private let calendar = Calendar.current
     private var monthly: [(date: Date, count: Int)] {
         let now = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
@@ -110,12 +111,10 @@ struct OverviewView: View {
                 }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
                 if boards {
                     VStack(alignment: .leading, spacing: 14) { Text("Items across boards").font(.headline); ForEach(store.archive.visibleBoards) { board in HStack { Text(board.title).lineLimit(1); Spacer(); Text("\(board.cards.filter { c in store.archive.notes.contains { $0.id == c.noteID } }.count)").monospacedDigit() } }; if store.archive.visibleBoards.isEmpty { Text("No boards yet").foregroundStyle(.secondary) } }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
-                    if let browse { Button("View my boards") { browse(.boards) }.buttonStyle(MosaicButtonStyle()) }
-                    else { NavigationLink("View my boards") { BoardsView(capture: capture) }.buttonStyle(MosaicButtonStyle()) }
+                    Button("View my boards") { browse(.boards) }.buttonStyle(MosaicButtonStyle())
                 } else {
                     activity
-                    if let browse { Button("View all records") { browse(.find) }.buttonStyle(MosaicButtonStyle()) }
-                    else { NavigationLink("View all records") { LibraryView(capture: capture) }.buttonStyle(MosaicButtonStyle()) }
+                    Button("View all records") { browse(.find) }.buttonStyle(MosaicButtonStyle())
                 }
             }.padding(20)
         }.wireframePage("Record overview", onClose: onClose).background(MosaicTheme.canvas)
@@ -154,7 +153,7 @@ struct TagManagementView: View {
     @State private var prompt = false
     @State private var deleting = false
     private var tags: [String] { let tags = store.archive.allTags.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }; return mostUsed ? tags.sorted { count($0) > count($1) } : tags }
-    private func count(_ tag: String) -> Int { store.archive.notes.filter { $0.tags.contains(tag) }.count }
+    private func count(_ tag: String) -> Int { store.archive.records(tag:tag).count }
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
@@ -178,7 +177,7 @@ struct TagManagementView: View {
                 }
                 Button(editMode ? "+ Add tag" : "Show all tags") {if editMode {editing=nil;name="";prompt=true} else {query="";mostUsed=false}}.font(MosaicFont.label).frame(maxWidth:.infinity,minHeight:44).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16))
             }.padding(.horizontal,20).padding(.bottom,30).frame(maxWidth:402).frame(maxWidth:.infinity)
-        }.sheet(isPresented: Binding(get: { linkedTag != nil }, set: { if !$0 { linkedTag = nil } }), onDismiss: { if let pendingCapture { self.pendingCapture = nil; capture(pendingCapture.note, pendingCapture.entry) } }) { NavigationStack { List(store.archive.notes.filter { $0.tags.contains(linkedTag ?? "") }) { note in NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: { value, entry in pendingCapture = CaptureSession(note: value, entry: entry); linkedTag = nil }) } label: { Text(note.title) } }.navigationTitle(linkedTag ?? "Linked records").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { linkedTag = nil } } } } }.wireframePage("Tag management")
+        }.sheet(isPresented: Binding(get: { linkedTag != nil }, set: { if !$0 { linkedTag = nil } }), onDismiss: { if let pendingCapture { self.pendingCapture = nil; capture(pendingCapture.note, pendingCapture.entry) } }) { NavigationStack { List(store.archive.records(tag: linkedTag ?? "")) { note in NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: { value, entry in pendingCapture = CaptureSession(note: value, entry: entry); linkedTag = nil }) } label: { Text(note.title) } }.navigationTitle(linkedTag ?? "Linked records").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { linkedTag = nil } } } } }.wireframePage("Tag management")
             .alert(editing == nil ? "Tags" : "Rename tag", isPresented: $prompt) { TextField("Tag name", text: $name); Button("Save") { if let value = MosaicNote.normalizedTags([name]).first { store.update { if let editing { $0.renameTag(editing, to: value) } else { $0.customTags = MosaicNote.normalizedTags(($0.customTags ?? []) + [value]) } } } }; Button("Cancel", role: .cancel) {} } message: { Text("Matching tags will merge. Your records are kept.") }
             .alert("Remove this tag？", isPresented: $deleting) { Button("Remove tag", role: .destructive) { if let editing { store.update { $0.renameTag(editing, to: nil) } } }; Button("Cancel", role: .cancel) {} } message: { Text("Remove this tag from records without deleting their content.") }
     }
@@ -200,10 +199,10 @@ struct TrashView: View {
                 HStack {Image("FindIconSearch1");TextField("Search deleted ideas",text:$query)}.padding(.horizontal,14).frame(height:48).background(MosaicTheme.subtle,in:Capsule())
                 HStack(spacing:8) {ForEach([(30,"All"),(1,"Today"),(7,"This week")],id:\.0) { option in Button {days=option.0} label:{Text(option.1).font(MosaicFont.label).padding(.horizontal,12).frame(height:34).background(days == option.0 ? MosaicTheme.material : .clear,in:Capsule())} };Spacer();Button(selecting ? "Done" : "Select") {selecting.toggle();selected=[]}.font(MosaicFont.meta)}
                 HStack(alignment:.top,spacing:12) {ForEach(0..<2) {column in VStack(spacing:12) {ForEach(Array(notes.enumerated()).filter {$0.offset % 2 == column}.map(\.element)) {note in
-                    Button {if selecting {if selected.contains(note.id) {selected.remove(note.id)} else {selected.insert(note.id)}}} label:{
+                    Button { selecting = true; if selected.contains(note.id) {selected.remove(note.id)} else {selected.insert(note.id)} } label:{
                         VStack(alignment:.leading,spacing:8) {RoundedRectangle(cornerRadius:16).fill(MosaicTheme.placeholder).frame(height:column == 0 ? 130 : 104);Text(note.title).font(MosaicFont.label).lineLimit(2);Text("Deleted \(Int(Date().timeIntervalSince(note.deletedAt ?? .now)/86400)) days ago").font(MosaicFont.meta);if selecting {Image(systemName:selected.contains(note.id) ? "checkmark.circle.fill" : "circle")}}
                             .padding(8).frame(maxWidth:.infinity,alignment:.leading).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:24))
-                    }.buttonStyle(.plain).contextMenu {Button("Restore record") {store.update {$0.restoreNote(note.id)}};Button("Delete permanently",role:.destructive) {selected=[note.id];deleting=true}}
+                    }.buttonStyle(.plain).accessibilityLabel("Select \(note.title)").contextMenu {Button("Restore record") {store.update {$0.restoreNote(note.id)}};Button("Delete permanently",role:.destructive) {selected=[note.id];deleting=true}}
                 }}.frame(maxWidth:.infinity)}}
                 if notes.isEmpty {Text("No deleted records").font(MosaicFont.body).foregroundStyle(MosaicTheme.muted).padding(.vertical,50)}
                 Label("Deleted records are kept for 30 days.",image:"Wf2002054IconInfo").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)

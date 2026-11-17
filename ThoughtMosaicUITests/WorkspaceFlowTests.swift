@@ -8,6 +8,86 @@ final class WorkspaceFlowTests: XCTestCase {
         app.launch()
     }
     private func shot(_ name:String) {let a=XCTAttachment(screenshot:app.screenshot());a.name=name;a.lifetime = .keepAlways;add(a)}
+    func testHomeDraftsListKeepsMultipleDraftsAndSavesOnlySelected() {
+        app.buttons["homeDrafts"].tap()
+        XCTAssertTrue(app.staticTexts["No drafts yet"].waitForExistence(timeout:5))
+        shot("drafts-empty")
+        app.buttons["Back"].tap()
+        for text in ["Draft one", "Draft two"] {
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"hittable == true"),object:app.buttons["newNote"])],timeout:5) == .completed)
+            app.buttons["newNote"].tap()
+            let editor=app.textViews["thoughtText"];XCTAssertTrue(editor.waitForExistence(timeout:5));editor.tap();editor.typeText(text)
+            app.buttons["exitEditor"].tap();app.alerts.buttons["Keep draft"].firstMatch.tap()
+        }
+        app.terminate();app.launch()
+        shot("home-drafts-entry")
+        app.buttons["homeDrafts"].tap()
+        XCTAssertTrue(app.buttons["Continue editing Draft one"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["Continue editing Draft two"].exists)
+        shot("drafts-list")
+        app.buttons["Continue editing Draft one"].tap()
+        XCTAssertEqual(app.textViews["thoughtText"].value as? String,"Draft one")
+        app.buttons["saveNote"].tap();app.buttons["saveNote"].tap()
+        // Saving a new record returns home; the other draft remains in Drafts.
+        XCTAssertTrue(app.buttons["homeDrafts"].waitForExistence(timeout:5))
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"hittable == true"),object:app.buttons["homeDrafts"])],timeout:5) == .completed)
+        app.buttons["homeDrafts"].tap()
+        XCTAssertTrue(app.buttons["Continue editing Draft two"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["Continue editing Draft one"].exists)
+        app.buttons["Continue editing Draft two"].tap()
+        app.buttons["exitEditor"].tap();app.alerts.buttons["Discard record"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No drafts yet"].waitForExistence(timeout:5))
+    }
+    func testProfileOverviewRoutesAndEditSaveReturnsToBoard() {
+        app.buttons["tab-profile"].tap()
+        let overview = app.buttons["Record overview"].firstMatch
+        if !overview.isHittable { app.swipeUp() }
+        overview.tap()
+        let all = app.buttons["View all records"]
+        for _ in 0..<3 { if all.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
+        all.tap()
+        XCTAssertTrue(app.buttons["tab-find"].waitForExistence(timeout:5))
+        app.buttons["findList"].tap()
+        app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'note-' AND label CONTAINS %@", "Graduation show poster")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout:5))
+        app.buttons["Back"].firstMatch.tap()
+        app.buttons["tab-boards"].tap()
+        app.staticTexts["Visual style exploration"].tap()
+        app.buttons["Graduation show poster"].firstMatch.tap()
+        app.buttons["editRecord"].tap()
+        let title = app.textFields["noteTitle"]
+        title.tap(); title.typeText(" revised")
+        app.buttons["saveNote"].tap(); app.buttons["saveNote"].tap()
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout:5))
+        shot("edited-record-stays-in-detail")
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Add post"].waitForExistence(timeout:5))
+    }
+    func testBoardSearchClosesAndTrashTapCanRestore() {
+        app.buttons["tab-boards"].tap()
+        app.buttons["Search boards"].tap()
+        let search = app.textFields["Search boards"]
+        search.tap(); search.typeText("no matching board")
+        XCTAssertFalse(app.staticTexts["Visual style exploration"].exists)
+        app.buttons["Close board search"].tap()
+        XCTAssertTrue(app.staticTexts["Visual style exploration"].waitForExistence(timeout:5))
+        app.buttons["tab-find"].tap(); app.buttons["findList"].tap()
+        let note = app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'note-' AND label CONTAINS %@", "Graduation show poster")).firstMatch
+        note.press(forDuration:1)
+        app.buttons["Delete record"].firstMatch.tap()
+        app.alerts.buttons["Delete record"].tap()
+        app.buttons["tab-profile"].tap()
+        let trash = app.buttons["Recently deleted"].firstMatch
+        if !trash.isHittable { app.swipeUp() }
+        trash.tap()
+        app.buttons["Select Graduation show poster"].tap()
+        shot("trash-tap-reveals-restore")
+        app.buttons["Restore selected (1)"].tap()
+        XCTAssertTrue(app.staticTexts["No deleted records"].waitForExistence(timeout:5))
+        app.buttons["Back"].firstMatch.tap()
+        app.buttons["tab-find"].tap(); app.buttons["findList"].tap()
+        XCTAssertTrue(note.waitForExistence(timeout:5))
+    }
     func testHomeOverviewOpensClosesAndHandsOffEditing() {
         let overview = app.buttons["homeOverview"]
         XCTAssertTrue(overview.waitForExistence(timeout:10))

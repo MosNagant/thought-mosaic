@@ -14,7 +14,7 @@ struct BoardsView: View {
                 HStack {
                     Text("My inspiration boards").font(MosaicFont.page)
                     Spacer()
-                    Button { searching.toggle() } label: { Image("BoardsIconSearch1").frame(width: 38,height: 38) }.accessibilityLabel("Search boards")
+                    Button { searching.toggle(); if !searching { query = "" } } label: { Image("BoardsIconSearch1").frame(width: 44,height: 44) }.accessibilityLabel(searching ? "Close board search" : "Search boards")
                     if let openProfile { Button(action: openProfile) { Image("ProfileIconUser2").frame(width: 38,height: 38).background(MosaicTheme.material,in: Circle()) }.accessibilityLabel("Profile") }
                 }
                 if searching { TextField("Search boards", text: $query).padding(14).background(MosaicTheme.material,in: Capsule()).accessibilityIdentifier("boardSearch") }
@@ -35,7 +35,7 @@ struct BoardsView: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("createBoard")
                 }
             }.padding(.horizontal,20).padding(.top,18).padding(.bottom,20).frame(maxWidth:440).frame(maxWidth:.infinity)
-        }.toolbar(.hidden,for:.navigationBar).background(MosaicTheme.canvas)
+        }.scrollDismissesKeyboard(.interactively).toolbar(.hidden,for:.navigationBar).background(MosaicTheme.canvas)
             .sheet(isPresented:$creating) { BoardForm(board:MosaicBoard(title:"")) { board in store.update { $0.saveBoard(board) } } }
     }
 }

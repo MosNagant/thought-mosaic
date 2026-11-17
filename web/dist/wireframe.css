@@ -33,3 +33,32 @@ dialog{border:0;border-radius:24px;width:min(362px,calc(100% - 40px));max-height
 dialog.overview-drawer{position:fixed;inset:24px max(0px,calc((100vw - 402px)/2)) 24px auto;margin:0;width:min(370px,calc(100vw - 32px));height:calc(100dvh - 48px);max-height:874px;overflow:hidden;border-radius:24px 0 0 24px}.overview-drawer .dialog-header{touch-action:pan-y}.overview-drawer .dialog-scroll{max-height:calc(min(874px,100dvh - 48px) - 86px);overscroll-behavior:contain}
 @media(max-width:600px){dialog.overview-drawer{inset:0 0 0 auto;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.overview-drawer .dialog-scroll{max-height:calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:no-preference){dialog.overview-drawer[open]{animation:overview-in .22s ease-out}@keyframes overview-in{from{transform:translateX(100%)}to{transform:translateX(0)}}}
+
+/* Figma 347:973 / 347:837: persistent home entry and unfinished record list. */
+.overview-trigger{left:0;right:auto}
+.drafts-trigger{position:absolute;top:0;right:35px;width:80px;height:44px;padding:0;font-size:13px;color:#444}
+.drafts-trigger>span{display:flex;align-items:center;justify-content:center;gap:4px;height:28px;border-radius:14px;background:#f4f4f4}
+.drafts-trigger .design-icon,.draft-continue .design-icon,.draft-thumbnail .design-icon{width:auto;height:auto;flex-shrink:0}
+.drafts-page{padding:8px 20px 24px;color:#444;min-height:100%}
+.drafts-header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin:0 -12px 18px}
+.drafts-header h1{font-size:17px;line-height:25px;text-align:center;font-weight:700}
+.drafts-header .design-icon{width:24px;height:24px}
+.drafts-subtitle{font-size:17px;line-height:31px;color:#808080;margin-bottom:19px}
+.draft-list{display:grid;gap:11px}
+.draft-row{display:flex;gap:14px;align-items:center;width:100%;min-height:104px;padding:10px;background:#eee;border-radius:18px;text-align:left}
+.draft-thumbnail{display:flex;align-items:center;justify-content:center;flex:0 0 106px;height:82px;border-radius:15px;background:#e0e0e0;overflow:hidden}
+.draft-thumbnail .draft-photo{width:100%;height:100%;object-fit:contain}
+.draft-row-copy{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;flex:1}
+.draft-row-copy>strong{font-size:17px;line-height:25px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft-status-badge{font-size:13px;line-height:20px;border:1px solid #a3a3a3;border-radius:11px;padding:0 7px}
+.draft-continue{display:flex;align-items:center;gap:8px;font-size:15px;line-height:22px;color:#808080}
+.draft-empty{padding:20px;border-radius:18px;background:#eee}.draft-empty h2{font-size:17px;margin-bottom:8px}.draft-empty p{font-size:17px;line-height:28px;color:#808080}
+
+.view-drafts .workspace{padding-left:0;padding-right:0}.drafts-header .icon-btn{background:transparent}.drafts-trigger>span{font-size:13px;line-height:20px}
+
+/* Keep utility actions above the date, at the Drafts design's right inset. */
+.home-tools{height:44px;margin:0 35px;display:flex;align-items:center;justify-content:space-between}
+.home-tools .overview-trigger,.home-tools .drafts-trigger{position:static;height:44px;padding:0;background:transparent;border-radius:0;display:flex;align-items:center;justify-content:center}
+.home-tools .overview-trigger{width:88px}.home-tools .drafts-trigger{width:80px}
+.home-tools .overview-trigger>span,.home-tools .drafts-trigger>span{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:28px;border-radius:14px;background:#f4f4f4;font-size:13px;line-height:20px;color:#444}
+.home-date{height:116px;padding-top:0;gap:4px}

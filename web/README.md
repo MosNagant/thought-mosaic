@@ -62,3 +62,7 @@ npm test
 `dist/vendor/ocr/` 自带 Tesseract.js 7.0.0、对应 core 7.0.0 和中英文模型。只有打开“提取文字”时加载，图片在浏览器内处理，不发往识别服务器。许可见 `dist/vendor/ocr/THIRD_PARTY.md`。文档扫描在浏览器使用拍摄/导入原照片，iOS 使用系统文档相机。
 
 备份包含素材、结构化内容、灵感板连接、资料和最近删除；导入新增独立副本，已设置的资料保留。iOS 与浏览器备份暂不能互相导入。删除记录保留 30 天，到期后在下次打开网页时清除。云同步尚未接入。
+
+## 浏览器交互回归
+
+启动本地服务后，使用安装了 Playwright 的 Node 环境运行 `node tests/browser-interactions.mjs`。默认测试 `http://127.0.0.1:4175/`；可用 `MOSAIC_URL` 改地址，`PLAYWRIGHT_MODULE` 指向已安装的 Playwright 模块，`MOSAIC_SCREENSHOTS` 指定截图目录。脚本使用隔离的 Chrome profile，不读取测试者真实记录。覆盖编辑保存/返回、草稿继续与丢弃、多草稿重启、Overview、标签改名/排序、灵感板返回以及 360/402/1280 px 布局。

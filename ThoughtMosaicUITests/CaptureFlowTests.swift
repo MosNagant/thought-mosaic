@@ -36,11 +36,11 @@ final class CaptureFlowTests: XCTestCase {
         editor.tap(); editor.typeText("Keep this draft")
         app.buttons["exitEditor"].tap(); app.alerts.buttons["Keep draft"].firstMatch.tap()
         XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout: 4))
-        let resume=app.buttons["homeResumeDraft"]
-        if !resume.isHittable { app.swipeUp() }
-        resume.tap(); XCTAssertEqual(editor.value as? String,"Keep this draft")
+        app.buttons["homeDrafts"].tap()
+        app.buttons["Continue editing Keep this draft"].tap()
+        XCTAssertEqual(editor.value as? String,"Keep this draft")
         app.buttons["exitEditor"].tap(); app.alerts.buttons["Discard record"].firstMatch.tap()
-        XCTAssertFalse(app.buttons["homeResumeDraft"].exists)
+        XCTAssertTrue(app.staticTexts["No drafts yet"].waitForExistence(timeout:4))
     }
     func testKeyboardAndCancelExitPreserveText() {
         let text="First line\nSecond line\nThird line"

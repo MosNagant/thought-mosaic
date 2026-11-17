@@ -14,3 +14,14 @@ test('backup remaps IDs consistently and keeps favorite, title, table and trash 
 test('backup rejects unsupported executable attachments before any database write',()=>{
  const note={...newNote(),text:'Test',attachments:[{kind:'file',data:'data:text/html;base64,PGgxPmhpPC9oMT4='}]};assert.throws(()=>decodeBackup(JSON.stringify({format:'thought-mosaic-web',version:1,notes:[note]})));
 });
+test('backup restores unfinished records as drafts and links edited drafts to their saved copy',async()=>{
+ const saved={...newNote(),text:'Saved content'},draft={...saved,text:'Unfinished revision',baseUpdatedAt:saved.updatedAt},other={...newNote(),text:'Another unfinished idea'};
+ const backup=await encodeBackup({notes:[saved],trash:[],drafts:[draft,other],boards:[],profile:{name:'Tester'},customTags:[]});
+ const restored=decodeBackup(backup);
+ assert.equal(restored.notes.length,1);assert.equal(restored.drafts.length,2);
+ assert.equal(restored.notes[0].text,'Saved content');
+ assert.equal(restored.drafts[0].id,restored.notes[0].id);
+ assert.equal(restored.drafts[0].baseUpdatedAt,restored.notes[0].updatedAt);
+ assert.notEqual(restored.drafts[1].id,other.id);
+ assert.equal(restored.drafts[1].baseUpdatedAt,null);
+});

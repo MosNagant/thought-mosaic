@@ -17,22 +17,27 @@ struct RecordHomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                HStack {
+                    Button(action:showOverview) {
+                        Text("Overview").font(MosaicFont.meta).frame(width:88,height:28)
+                            .background(MosaicTheme.subtle,in:Capsule()).frame(height:44)
+                    }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityIdentifier("homeOverview")
+                    Spacer()
+                    NavigationLink { DraftsView(capture:capture) } label: {
+                        HStack(spacing:4) {
+                            Image("DraftIcon").accessibilityHidden(true)
+                            Text("Drafts").font(MosaicFont.meta)
+                        }.frame(width:80,height:28).background(MosaicTheme.subtle,in:Capsule()).frame(height:44)
+                    }.buttonStyle(.plain).accessibilityIdentifier("homeDrafts").accessibilityLabel("Drafts")
+                        .accessibilityValue("\(store.archive.allDrafts.count) unfinished records")
+                }.padding(.horizontal,35)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    VStack(spacing: 6) {
+                    VStack(spacing: 4) {
                         Text(String(Calendar.current.component(.day,from:context.date))).font(MosaicFont.text(72,"Bold",relativeTo: .largeTitle)).frame(height:72).lineSpacing(0)
                         Text(context.date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) + "  |  " + context.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US"))))
-                            .font(MosaicFont.body)
-                    }.padding(.top, 18).padding(.bottom, 23)
-                }.frame(maxWidth: .infinity)
-                    .overlay(alignment: .topTrailing) {
-                        Button(action: showOverview) {
-                            VStack(spacing: 3) {
-                                Image("ProfileIconChart").accessibilityHidden(true)
-                                Text("Overview").font(MosaicFont.text(11, relativeTo: .caption2))
-                            }.frame(width: 64, height: 56).background(MosaicTheme.subtle, in: RoundedRectangle(cornerRadius: 14))
-                        }.buttonStyle(.plain).padding(.top, 8)
-                            .accessibilityLabel("Record overview").accessibilityIdentifier("homeOverview")
-                    }
+                            .font(MosaicFont.body).frame(minHeight:28)
+                    }.padding(.bottom,12)
+                }.frame(maxWidth:.infinity)
                 Rectangle().fill(MosaicTheme.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("A falling leaf holds the turning world and its quiet thoughts.")
@@ -63,10 +68,6 @@ struct RecordHomeView: View {
                 if store.archive.visibleHomeTags.isEmpty {
                     Text("Choose your home tags to see their records here.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)
                 }
-                if let draft = store.archive.draft {
-                    Button("Resume draft") { capture(draft, .direct) }.font(MosaicFont.meta)
-                        .padding(.top, 12).accessibilityIdentifier("homeResumeDraft")
-                }
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 402).frame(maxWidth: .infinity)
         }.background(MosaicTheme.canvas).toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $choosingHomeTags) { HomeTagsSheet() }
@@ -85,6 +86,56 @@ struct RecordHomeView: View {
             .position(x: (shape.x - 20 + shape.width / 2) * scale, y: (shape.y - 330 + shape.height / 2) * scale)
             .accessibilityIdentifier("home-tag-\(tag)")
             .accessibilityLabel("\(tag), \(count) records")
+    }
+}
+
+struct DraftsView: View {
+    @EnvironmentObject private var store: MosaicStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var discarding: MosaicNote?
+    let capture: (MosaicNote, CaptureEntry) -> Void
+    var body: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:19) {
+                Text("Unfinished records").font(MosaicFont.body).foregroundStyle(MosaicTheme.muted)
+                LazyVStack(spacing:11) {
+                    ForEach(store.archive.allDrafts) { draft in
+                        Button { capture(draft,.direct) } label: {
+                            HStack(spacing:14) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius:15).fill(MosaicTheme.placeholder)
+                                    if let attachment = draft.attachments.first(where: { [.photo,.screenshot,.drawing].contains($0.kind) }), let url = store.repository.mediaURL(for:attachment) {
+                                        AttachmentImage(url:url,label:attachment.label)
+                                    } else { Image("DraftPlaceholder").accessibilityHidden(true) }
+                                }.frame(width:106,height:82).clipShape(RoundedRectangle(cornerRadius:15))
+                                VStack(alignment:.leading,spacing:6) {
+                                    Text(draft.title).font(MosaicFont.page).lineLimit(1)
+                                    Text("Draft").font(MosaicFont.meta).padding(.horizontal,7).frame(height:22).overlay(Capsule().stroke(Color(white:0.64),lineWidth:1))
+                                    HStack(spacing:8) { Text("Continue editing").font(MosaicFont.label); Image("DraftContinue").accessibilityHidden(true) }.foregroundStyle(MosaicTheme.muted)
+                                }.frame(maxWidth:.infinity,alignment:.leading)
+                            }.padding(10).frame(minHeight:104).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:18))
+                        }.buttonStyle(.plain).accessibilityIdentifier("draft-\(draft.id)")
+                            .accessibilityLabel("Continue editing \(draft.title)")
+                            .contextMenu { Button("Discard draft",role:.destructive) { discarding=draft } }
+                    }
+                }
+                if store.archive.allDrafts.isEmpty {
+                    VStack(alignment:.leading,spacing:8) {
+                        Text("No drafts yet").font(MosaicFont.page)
+                        Text("Choose Keep draft when leaving an unfinished record. It will appear here.").font(MosaicFont.body).foregroundStyle(MosaicTheme.muted)
+                    }.padding(20).frame(maxWidth:.infinity,alignment:.leading).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:18))
+                }
+            }.padding(.horizontal,20).padding(.top,18).padding(.bottom,24).frame(maxWidth:402).frame(maxWidth:.infinity)
+        }.safeAreaInset(edge:.top,spacing:0) {
+            HStack {
+                Button { dismiss() } label: { Image("DraftBack").frame(width:44,height:44) }.accessibilityLabel("Back")
+                Spacer(); Text("Drafts").font(MosaicFont.page); Spacer(); Color.clear.frame(width:44,height:44)
+            }.padding(.horizontal,8).padding(.top,8).background(.white)
+        }.background(.white).toolbar(.hidden,for:.navigationBar).preference(key:WireframeChromeHiddenKey.self,value:true)
+            .alert("Discard draft?",isPresented:Binding(get:{discarding != nil},set:{if !$0 {discarding=nil}})) {
+                Button("Discard draft",role:.destructive) { if let discarding { _ = store.discardDraft(id:discarding.id) }; discarding=nil }
+                Button("Cancel",role:.cancel) { discarding=nil }
+            } message: { Text("Only unfinished changes will be removed. Any saved record is kept.") }
     }
 }
 

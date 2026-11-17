@@ -7,7 +7,7 @@ public struct MosaicBackup: Codable {
     public var media: [String: Data]
 }
 public extension MosaicArchive {
-    var attachments: [MosaicAttachment] { (notes + (trash ?? []) + (draft.map { [$0] } ?? [])).flatMap(\.attachments) + (profile?.avatar.map { [$0] } ?? []) }
+    var attachments: [MosaicAttachment] { (notes + (trash ?? []) + allDrafts).flatMap(\.attachments) + (profile?.avatar.map { [$0] } ?? []) }
     mutating func expireTrash(now: Date = Date()) { for note in trash ?? [] where now.timeIntervalSince(note.deletedAt ?? now) >= 30 * 86400 { removePermanently(note.id) } }
 }
 public extension MosaicRepository {
@@ -26,7 +26,7 @@ public extension MosaicRepository {
         let backup = try JSONDecoder().decode(MosaicBackup.self, from: data)
         guard backup.format == "thought-mosaic-ios", backup.version == 1, (1...2).contains(backup.archive.schemaVersion), backup.archive.notes.count <= 1000 else { throw MosaicError.unsupportedArchive }
         var imported = backup.archive
-        let all = imported.notes + (imported.trash ?? []) + (imported.draft.map { [$0] } ?? [])
+        let all = imported.notes + (imported.trash ?? []) + imported.allDrafts
         let ids = Dictionary(Set(all.map(\.id)).map { ($0, UUID()) }, uniquingKeysWith: { a,_ in a })
         var mediaMap: [String: MosaicAttachment] = [:]
         for attachment in imported.attachments where attachment.kind != .sample {
@@ -50,8 +50,8 @@ public extension MosaicRepository {
         var result = existing
         result.notes += imported.notes.map(convert)
         result.trash = (result.trash ?? []) + (imported.trash ?? []).map(convert)
-        // A restored draft becomes an independent saved copy, preserving an existing draft.
-        if let draft = imported.draft, draft.hasContent { var n = convert(draft); if result.notes.contains(where: { $0.id == n.id }) { n.id = UUID() }; result.notes.append(n) }
+        // Drafts remain unfinished; restored edits share their restored record's ID.
+        result.replaceDrafts(existing.allDrafts + imported.allDrafts.filter(\.hasContent).map(convert))
         for i in (imported.boards ?? []).indices {
             imported.boards?[i].id = UUID()
             for c in (imported.boards?[i].cards ?? []).indices { let old = imported.boards![i].cards[c].noteID; imported.boards?[i].cards[c].noteID = ids[old]!; imported.boards?[i].cards[c].id = UUID() }
