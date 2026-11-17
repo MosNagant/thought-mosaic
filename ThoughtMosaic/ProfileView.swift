@@ -95,6 +95,8 @@ struct OverviewView: View {
     let capture: (MosaicNote, CaptureEntry) -> Void
     var onClose: (() -> Void)? = nil
     let browse: (WorkspaceTab) -> Void
+    var showsHeader = true
+    var compare: (() -> Void)? = nil
     private let calendar = Calendar.current
     private var monthly: [(date: Date, count: Int)] {
         let now = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
@@ -102,8 +104,17 @@ struct OverviewView: View {
         return (-5...0).map { offset in let month = calendar.date(byAdding: .month, value: offset, to: now)!; return (month, dates.filter { calendar.isDate($0, equalTo: month, toGranularity: .month) }.count) }
     }
     var body: some View {
+        if showsHeader {
+            content.wireframePage("Record overview", onClose: onClose).background(MosaicTheme.canvas)
+        } else { content.background(MosaicTheme.canvas) }
+    }
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if let compare {
+                    Button("Try bottom sheet", action:compare).font(MosaicFont.meta)
+                        .frame(minHeight:44).accessibilityIdentifier("tryBottomOverview")
+                }
                 HStack { stat("Record", count: store.archive.notes.count, selected: !boards) { boards = false }; stat("Boards", count: store.archive.visibleBoards.count, selected: boards) { boards = true } }
                 VStack(alignment: .leading) {
                     Text(boards ? "New boards by month" : "Monthly record trend").font(.headline); Text("Last six months").font(.caption).foregroundStyle(.secondary)
@@ -117,9 +128,9 @@ struct OverviewView: View {
                     Button("View all records") { browse(.find) }.buttonStyle(MosaicButtonStyle())
                 }
             }.padding(20)
-        }.wireframePage("Record overview", onClose: onClose).background(MosaicTheme.canvas)
+        }
     }
-    private func stat(_ text: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View { Button(action: action) { VStack(alignment: .leading, spacing: 6) { Text(text).font(.headline); Text("\(count)").font(.largeTitle.bold()) }.frame(maxWidth: .infinity, alignment: .leading).padding(20).frame(height:160).background {Image(selected ? "Wf2001644FrontFolderContinuousBody" : "Wf2001644RearFolderRaisedTab").resizable().scaledToFill()} }.buttonStyle(.plain) }
+    private func stat(_ text: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View { Button(action: action) { VStack(alignment: .leading, spacing: 6) { Text(text).font(.headline); Text("\(count)").font(.largeTitle.bold()) }.frame(maxWidth: .infinity, alignment: .leading).padding(20).frame(height:160).background {Image(selected ? "Wf2001644FrontFolderContinuousBody" : "Wf2001644RearFolderRaisedTab").resizable()}.clipped().contentShape(Rectangle()) }.buttonStyle(.plain) }
     private var activity: some View {
         let first = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
         let offset = (calendar.component(.weekday, from: first) + 5) % 7

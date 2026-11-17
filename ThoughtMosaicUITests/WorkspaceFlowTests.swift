@@ -89,6 +89,14 @@ final class WorkspaceFlowTests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout:5))
     }
     func testHomeOverviewOpensClosesAndHandsOffEditing() {
+        func waitForDrawer() {
+            let drawer = app.descendants(matching:.any)["overviewDrawer"].firstMatch
+            XCTAssertTrue(drawer.waitForExistence(timeout:5))
+            let settled = XCTNSPredicateExpectation(predicate:NSPredicate { _, _ in
+                abs(drawer.frame.minX - self.app.frame.minX) < 1
+            },object:drawer)
+            XCTAssertEqual(XCTWaiter.wait(for:[settled],timeout:4),.completed)
+        }
         let overview = app.buttons["homeOverview"]
         XCTAssertTrue(overview.waitForExistence(timeout:10))
         XCTAssertTrue(overview.isHittable)
@@ -98,17 +106,37 @@ final class WorkspaceFlowTests: XCTestCase {
         XCTAssertTrue(overview.waitForExistence(timeout:5))
         shot("overview-home-entry")
         overview.tap()
+        XCTAssertTrue(app.staticTexts["Pull up for full statistics"].waitForExistence(timeout:5))
+        shot("overview-bottom-summary")
+        let title = app.staticTexts["Record overview"].firstMatch
+        // Drag the sheet header itself, rather than scrolling the statistics.
+        title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+            .press(forDuration:0.1,thenDragTo:title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).withOffset(CGVector(dx:0,dy:-350)))
         XCTAssertTrue(app.staticTexts["Monthly record trend"].waitForExistence(timeout:5))
+        shot("overview-bottom-full")
+        app.buttons["resizeBottomOverview"].tap()
+        XCTAssertTrue(app.staticTexts["Pull up for full statistics"].waitForExistence(timeout:5))
+        app.buttons["tryLeftOverview"].tap()
+        XCTAssertTrue(app.staticTexts["Monthly record trend"].waitForExistence(timeout:5))
+        waitForDrawer()
         shot("overview-drawer")
+        app.buttons["tryBottomOverview"].tap()
+        XCTAssertTrue(app.staticTexts["Pull up for full statistics"].waitForExistence(timeout:5))
+        app.buttons["tryLeftOverview"].tap()
+        waitForDrawer()
+        XCTAssertTrue(app.buttons["closeHomeOverview"].waitForExistence(timeout:5))
         app.buttons["closeHomeOverview"].tap()
         XCTAssertTrue(overview.waitForExistence(timeout:5))
         XCTAssertTrue(app.buttons["newNote"].isHittable)
         overview.tap()
+        app.buttons["tryLeftOverview"].tap()
+        waitForDrawer()
         // The drawer must dismiss horizontally without changing the home tab.
         app.descendants(matching: .any)["overviewDrawer"].firstMatch.swipeLeft()
         XCTAssertTrue(overview.waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
         overview.tap()
+        app.buttons["tryLeftOverview"].tap()
         // Target the exposed app strip, not the Duo simulator's system rail.
         let drawer = app.descendants(matching: .any)["overviewDrawer"].firstMatch
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -118,6 +146,7 @@ final class WorkspaceFlowTests: XCTestCase {
         drawer.coordinate(withNormalizedOffset: CGVector(dx:1,dy:0.5)).withOffset(CGVector(dx:16,dy:0)).tap()
         XCTAssertTrue(app.buttons["closeHomeOverview"].waitForNonExistence(timeout:4))
         overview.tap()
+        app.buttons["resizeBottomOverview"].tap()
         let all = app.buttons["View all records"]
         for _ in 0..<3 { if all.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
         all.tap()

@@ -36,7 +36,7 @@ struct RecordHomeView: View {
                             .overlay(Capsule().stroke(MosaicTheme.line,lineWidth:1))
                             .frame(height:44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityValue(greeting)
-                        .accessibilityHint("Opens the overview menu from the left").accessibilityIdentifier("homeOverview")
+                        .accessibilityHint("Opens a summary from the bottom. Pull up for full statistics.").accessibilityIdentifier("homeOverview")
                     Spacer(minLength:8)
                     NavigationLink { DraftsView(capture:capture) } label: {
                         HStack(spacing:4) {
@@ -247,6 +247,7 @@ struct HomeOverviewDrawer: View {
     @Binding var isPresented: Bool
     let capture: (MosaicNote, CaptureEntry) -> Void
     let browse: (WorkspaceTab) -> Void
+    let compare: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var dragOffset: CGFloat = 0
     private func close() { isPresented = false }
@@ -257,7 +258,7 @@ struct HomeOverviewDrawer: View {
                     Button(action: close) { Color.black.opacity(0.2).ignoresSafeArea() }
                         .buttonStyle(.plain).accessibilityLabel("Dismiss overview")
                         .accessibilityIdentifier("overviewBackdrop").transition(.opacity)
-                    OverviewView(capture: capture, onClose: close, browse: { tab in close(); browse(tab) })
+                    OverviewView(capture: capture, onClose: close, browse: { tab in close(); browse(tab) }, compare: compare)
                         .frame(width: min(geometry.size.width - 32, 402), height: geometry.size.height)
                         .background(MosaicTheme.canvas)
                         .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24))
@@ -279,5 +280,73 @@ struct HomeOverviewDrawer: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: isPresented)
         }.allowsHitTesting(isPresented)
+    }
+}
+
+struct HomeOverviewSheet: View {
+    @EnvironmentObject private var store: MosaicStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var detent: PresentationDetent = .height(330)
+    let capture: (MosaicNote, CaptureEntry) -> Void
+    let browse: (WorkspaceTab) -> Void
+    let compare: () -> Void
+    private var compact: PresentationDetent { .height(typeSize.isAccessibilitySize ? 460 : 330) }
+    private var expanded: Bool { detent == .large }
+    private var recentCount: Int {
+        let now = Date()
+        let start = Calendar.current.date(byAdding:.day,value:-6,to:Calendar.current.startOfDay(for:now))!
+        return store.archive.notes.filter { $0.createdAt >= start && $0.createdAt <= now }.count
+    }
+    var body: some View {
+        VStack(spacing:0) {
+            HStack {
+                Text("Record overview").font(MosaicFont.page)
+                Spacer()
+                Button("Close") { dismiss() }.font(MosaicFont.label).frame(minWidth:44,minHeight:44)
+                    .accessibilityIdentifier("closeBottomOverview")
+            }.padding(.horizontal,20).padding(.top,14)
+            HStack {
+                Button(expanded ? "Show summary" : "Expand overview") {
+                    withAnimation(.easeInOut(duration:0.22)) { detent = expanded ? compact : .large }
+                }.accessibilityIdentifier("resizeBottomOverview")
+                Spacer()
+                Button("Try left drawer",action:compare).accessibilityIdentifier("tryLeftOverview")
+            }.font(MosaicFont.meta).frame(minHeight:44).padding(.horizontal,20)
+            if expanded {
+                OverviewView(capture:capture,browse:browse,showsHeader:false)
+                    .accessibilityIdentifier("overviewFullStatistics")
+            } else {
+                ScrollView {
+                    VStack(alignment:.leading,spacing:16) {
+                        HStack(spacing:8) {
+                            summaryStat("Records",count:store.archive.notes.count)
+                            summaryStat("Boards",count:store.archive.visibleBoards.count)
+                            summaryStat("Last 7 days",count:recentCount)
+                        }
+                        if let latest = store.archive.notes.map(\.createdAt).max() {
+                            Text("Latest record · " + latest.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier:"en_US"))))
+                                .font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)
+                        } else { Text("Save your first record to start your activity history.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted) }
+                        Text("Pull up for full statistics").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)
+                    }.padding(.horizontal,20).padding(.top,8).padding(.bottom,20)
+                }.accessibilityIdentifier("overviewSummary")
+            }
+        }.background(MosaicTheme.canvas)
+            .accessibilityElement(children:.contain)
+            .accessibilityIdentifier("overviewBottomSheet")
+            .presentationDetents([compact,.large],selection:$detent)
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.resizes)
+            .presentationCornerRadius(24)
+            .onAppear { detent = compact }
+    }
+    private func summaryStat(_ title: String, count: Int) -> some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(title).font(MosaicFont.meta)
+            Text("\(count)").font(MosaicFont.title).monospacedDigit()
+        }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
+            .background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:16))
+            .accessibilityElement(children:.combine)
     }
 }

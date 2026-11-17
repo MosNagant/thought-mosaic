@@ -127,7 +127,7 @@ function openDialog(content, { className = '', cleanup = null } = {}) {
 function closeDialog() { if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; } dialog.close(); dialog.innerHTML = ''; if (dialogReturnFocus?.isConnected) dialogReturnFocus.focus({ preventScroll: true }); }
 function dialogHeader(text) { return `<div class="dialog-header"><h2 id="dialog-title">${esc(text)}</h2><button class="icon-btn" data-dialog="close" aria-label="Close">${icon('close')}</button></div>`; }
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
-dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); else if (event.target===dialog && dialog.classList.contains('overview-drawer')) { const rect=dialog.getBoundingClientRect(); if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)closeDialog(); } });
+dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); else if (event.target===dialog && (dialog.classList.contains('overview-drawer') || dialog.classList.contains('overview-bottom'))) { const rect=dialog.getBoundingClientRect(); if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)closeDialog(); } });
 async function returnFromEditor(){await refresh();state.view=state.editorReturn||'home';if(state.view==='detail')state.note=structuredClone(state.notes.find(n=>n.id===state.editorReturnNote));if(state.view==='detail'&&!state.note)state.view='library';render();}
 async function requestExit(next = returnFromEditor) {
   if (state.busy) { notify('Processing an attachment. Please wait.'); return; }
