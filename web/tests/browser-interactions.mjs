@@ -111,6 +111,14 @@ try {
   await shot('02-overview-stable-switch');
   await page.keyboard.press('Escape');
   assert.equal(await button('Record overview').evaluate(el => el === document.activeElement), true);
+  await button('Record overview').click();
+  await page.locator('#dialog').evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished)); });
+  const menuHeader = await page.locator('#dialog .dialog-header').boundingBox();
+  await page.mouse.move(menuHeader.x + 210, menuHeader.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(menuHeader.x + 60, menuHeader.y + 28, { steps: 8 });
+  await page.mouse.up();
+  await page.locator('#dialog').waitFor({state:'hidden'});
 
   // Board search has a visible close action and cannot leave a hidden filter behind.
   await tab('Boards').click();
@@ -161,6 +169,7 @@ try {
     await page.locator('#dialog').evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
     const rect = await page.locator('#dialog').boundingBox();
     assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, `drawer overflow at ${width}`);
+    assert.ok(Math.abs(rect.x - Math.max(0,(width-402)/2)) < 1.5, `drawer must open from the left at ${width}`);
     await button('Close').click();
   }
   await page.reload();

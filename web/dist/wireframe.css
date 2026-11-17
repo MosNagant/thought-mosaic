@@ -28,10 +28,10 @@ dialog{border:0;border-radius:24px;width:min(362px,calc(100% - 40px));max-height
 .home-tag-option:disabled{opacity:.45}
 .home-tags-dialog .dialog-scroll{max-height:50vh;overflow-y:auto}
 
-/* The home identity opens activity from the right edge. */
-dialog.overview-drawer{position:fixed;inset:24px max(0px,calc((100vw - 402px)/2)) 24px auto;margin:0;width:min(370px,calc(100vw - 32px));height:calc(100dvh - 48px);max-height:874px;overflow:hidden;border-radius:24px 0 0 24px}.overview-drawer .dialog-header{touch-action:pan-y}.overview-drawer .dialog-scroll{max-height:calc(min(874px,100dvh - 48px) - 86px);overscroll-behavior:contain}
-@media(max-width:600px){dialog.overview-drawer{inset:0 0 0 auto;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.overview-drawer .dialog-scroll{max-height:calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
-@media(prefers-reduced-motion:no-preference){dialog.overview-drawer[open]{animation:overview-in .22s ease-out}@keyframes overview-in{from{transform:translateX(100%)}to{transform:translateX(0)}}}
+/* The visible home menu opens activity from the left edge. */
+dialog.overview-drawer{position:fixed;inset:24px auto 24px max(0px,calc((100vw - 402px)/2));margin:0;width:min(370px,calc(100vw - 32px));height:calc(100dvh - 48px);max-height:874px;overflow:hidden;border-radius:0 24px 24px 0}.overview-drawer .dialog-header{touch-action:pan-y}.overview-drawer .dialog-scroll{max-height:calc(min(874px,100dvh - 48px) - 86px);overscroll-behavior:contain}
+@media(max-width:600px){dialog.overview-drawer{inset:0 auto 0 0;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.overview-drawer .dialog-scroll{max-height:calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:no-preference){dialog.overview-drawer[open]{animation:overview-in .22s ease-out}@keyframes overview-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}}
 
 /* Figma 347:973 / 347:837: persistent home entry and unfinished record list. */
 .drafts-trigger{position:absolute;top:0;right:35px;width:80px;height:44px;padding:0;font-size:13px;color:#444}
@@ -56,8 +56,12 @@ dialog.overview-drawer{position:fixed;inset:24px max(0px,calc((100vw - 402px)/2)
 
 /* Original home header: identity on the left, Drafts and settings on the right. */
 .home-tools{height:44px;margin:4px -6px -9px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.home-identity{display:flex;align-items:center;gap:11px;min-width:0;height:44px;padding:0 0 0 7px;background:transparent;text-align:left;color:#808080}
-.home-identity>span{font-size:13px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-identity{display:flex;align-items:center;min-width:0;height:44px;padding:0;background:transparent;text-align:left;color:#444;border-radius:18px}
+.home-menu-surface{display:flex;align-items:center;gap:7px;min-width:0;height:36px;padding:0 10px;background:#f4f4f4;border:1px solid #dfdfdf;border-radius:18px;font-style:normal}
+.home-menu-surface>.design-icon{width:16px;height:16px}
+.home-menu-surface>span{font-size:13px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#808080}
+.home-identity:hover .home-menu-surface,.home-identity:active .home-menu-surface{background:#e8e8e8;border-color:#bcbcbc}
+.home-identity:focus-visible{outline:2px solid #444;outline-offset:2px}
 .home-avatar{width:27px;height:27px;object-fit:cover;border-radius:50%;flex-shrink:0}
 .home-utilities{display:flex;align-items:center;flex-shrink:0}
 .home-tools .drafts-trigger,.home-settings{position:static;height:44px;min-height:44px;padding:0;background:transparent;border-radius:0;display:flex;align-items:center;justify-content:center;flex-shrink:0}

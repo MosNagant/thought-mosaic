@@ -105,12 +105,18 @@ final class WorkspaceFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["newNote"].isHittable)
         overview.tap()
         // The drawer must dismiss horizontally without changing the home tab.
-        app.descendants(matching: .any)["overviewDrawer"].firstMatch.swipeRight()
+        app.descendants(matching: .any)["overviewDrawer"].firstMatch.swipeLeft()
         XCTAssertTrue(overview.waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
         overview.tap()
-        app.buttons["overviewBackdrop"].coordinate(withNormalizedOffset: CGVector(dx:0.02,dy:0.5)).tap()
-        XCTAssertFalse(app.buttons["closeHomeOverview"].exists)
+        // Target the exposed app strip, not the Duo simulator's system rail.
+        let drawer = app.descendants(matching: .any)["overviewDrawer"].firstMatch
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            abs(drawer.frame.minX - self.app.frame.minX) < 1
+        }, object: drawer)
+        XCTAssertEqual(XCTWaiter.wait(for:[settled],timeout:4), .completed)
+        drawer.coordinate(withNormalizedOffset: CGVector(dx:1,dy:0.5)).withOffset(CGVector(dx:16,dy:0)).tap()
+        XCTAssertTrue(app.buttons["closeHomeOverview"].waitForNonExistence(timeout:4))
         overview.tap()
         let all = app.buttons["View all records"]
         for _ in 0..<3 { if all.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }

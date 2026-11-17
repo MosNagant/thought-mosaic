@@ -23,16 +23,20 @@ struct RecordHomeView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     Button(action:showOverview) {
-                        HStack(spacing: 11) {
+                        HStack(spacing: 7) {
+                            Image("HomeMenuIcon").accessibilityHidden(true)
                             Group {
                                 if let avatar = store.archive.profile?.avatar, let url = store.repository.mediaURL(for: avatar) {
                                     AttachmentImage(url:url,label:"Profile photo").clipShape(Circle())
                                 } else { Image("HomeAvatar").resizable().scaledToFit() }
                             }.frame(width:27,height:27).accessibilityHidden(true)
                             Text(greeting).font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).lineLimit(1)
-                        }.padding(.leading,7).frame(height:44).contentShape(Rectangle())
+                        }.padding(.horizontal,10).frame(height:36)
+                            .background(MosaicTheme.subtle,in:Capsule())
+                            .overlay(Capsule().stroke(MosaicTheme.line,lineWidth:1))
+                            .frame(height:44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityValue(greeting)
-                        .accessibilityHint("Opens your recording activity sidebar").accessibilityIdentifier("homeOverview")
+                        .accessibilityHint("Opens the overview menu from the left").accessibilityIdentifier("homeOverview")
                     Spacer(minLength:8)
                     NavigationLink { DraftsView(capture:capture) } label: {
                         HStack(spacing:4) {
@@ -248,7 +252,7 @@ struct HomeOverviewDrawer: View {
     private func close() { isPresented = false }
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .trailing) {
+            ZStack(alignment: .leading) {
                 if isPresented {
                     Button(action: close) { Color.black.opacity(0.2).ignoresSafeArea() }
                         .buttonStyle(.plain).accessibilityLabel("Dismiss overview")
@@ -256,23 +260,23 @@ struct HomeOverviewDrawer: View {
                     OverviewView(capture: capture, onClose: close, browse: { tab in close(); browse(tab) })
                         .frame(width: min(geometry.size.width - 32, 402), height: geometry.size.height)
                         .background(MosaicTheme.canvas)
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24))
-                        .shadow(color: .black.opacity(0.1), radius: 12, x: -4)
-                        .offset(x: max(0, dragOffset))
+                        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 24, topTrailingRadius: 24))
+                        .shadow(color: .black.opacity(0.1), radius: 12, x: 4)
+                        .offset(x: min(0, dragOffset))
                         .simultaneousGesture(DragGesture(minimumDistance: 24)
                             .updating($dragOffset) { value, state, _ in
-                                if value.translation.width > abs(value.translation.height) { state = value.translation.width }
+                                if value.translation.width < -abs(value.translation.height) { state = value.translation.width }
                             }
                             .onEnded { value in
-                                if value.translation.width > 80 && value.translation.width > abs(value.translation.height) { close() }
+                                if value.translation.width < -80 && -value.translation.width > abs(value.translation.height) { close() }
                             })
                         .accessibilityElement(children: .contain)
                         .accessibilityAddTraits(.isModal)
                         .accessibilityAction(.escape, close)
                         .accessibilityIdentifier("overviewDrawer")
-                        .transition(.move(edge: .trailing))
+                        .transition(.move(edge: .leading))
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: isPresented)
         }.allowsHitTesting(isPresented)
     }

@@ -12,7 +12,7 @@ export function bindProfile(ctx){const{state,render,refresh,closeDialog,dialogHe
    let touchStart=null;
    header.onpointerdown=e=>{touchStart={x:e.clientX,y:e.clientY};if(!e.target.closest('button'))header.setPointerCapture?.(e.pointerId);};
    header.onpointercancel=()=>{touchStart=null;};
-   header.onpointerup=e=>{if(touchStart && e.clientX-touchStart.x>80 && e.clientX-touchStart.x>Math.abs(e.clientY-touchStart.y))closeDialog();touchStart=null;};
+   header.onpointerup=e=>{if(touchStart && touchStart.x-e.clientX>80 && touchStart.x-e.clientX>Math.abs(e.clientY-touchStart.y))closeDialog();touchStart=null;};
    const showStats=(boards=false,focusTab=false)=>{
      $('#overview-content').innerHTML=overviewMarkup(state,boards);
      document.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>showStats(b.dataset.stat==='boards',true));

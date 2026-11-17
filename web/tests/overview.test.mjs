@@ -15,8 +15,8 @@ test('overview opens over home and browsing clears stale Find filters', () => {
     assert.equal(state.view,'home');
     assert.equal(modal.options.className,'overview-drawer');
     assert.match(content.innerHTML,/Monthly record trend/);
-    header.onpointerdown({clientX:20,clientY:20,target:{closest:()=>null},pointerId:1});
-    header.onpointerup({clientX:130,clientY:25});
+    header.onpointerdown({clientX:130,clientY:20,target:{closest:()=>null},pointerId:1});
+    header.onpointerup({clientX:20,clientY:25});
     assert.equal(closed,1);assert.equal(state.view,'home');closed=0;entry.onclick();
     const beforeSwitch=opened;boards.onclick();assert.equal(opened,beforeSwitch);assert.equal(state.view,'home');assert.match(content.innerHTML,/New boards by month/);
     records.onclick();jump.onclick();
