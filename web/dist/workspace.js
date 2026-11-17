@@ -1,14 +1,15 @@
 import { structuredContent } from './editor-tools.js';
-import { CATEGORIES, categoryOf, title } from './model.js';
+import { CATEGORIES, categoryOf, title, selectedHomeTags, recordsWithTag } from './model.js';
 export const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const designIcon = name => `<img class="design-icon" src="./assets/figma/${name}.svg" alt="">`;
 export function workspaceNav(view) {
   const tabs = [['home','Record','HomeIconEdit'],['library','Find','BoardsIconSearch'],['boards','Boards','FindIconBoard'],['profile','Profile','ProfileIconUser']];
   return `<nav class="workspace-tabs" aria-label="Main navigation">${tabs.map(([id,title,icon]) => `<button data-action="tab" data-view="${id}" aria-label="${title}" ${view === id ? 'aria-current="page"' : ''}>${designIcon(icon)}<span>${title}</span></button>`).join('')}</nav>`;
 }
-export function homeMarkup(notes, drafts, now = new Date()) {
-  const category = id => { const c=CATEGORIES.find(c=>c.id===id); return `<button class="category-bubble category-${id}" data-action="category" data-category="${id}" style="--category-art:url('./assets/figma/${c.asset}.svg')"><strong>${c.title}</strong><span>${notes.filter(n=>categoryOf(n)===id).length} records</span></button>`; };
-  return `<section class="record-home" aria-label="Record"><div class="home-date"><strong>${now.getDate()}</strong><span>${new Intl.DateTimeFormat('en-US',{month:'long'}).format(now)} &nbsp;|&nbsp; ${new Intl.DateTimeFormat('en-US',{weekday:'long'}).format(now)}</span></div><div class="home-memory"><p>A falling leaf holds the turning world and its quiet thoughts.</p><span>— Jun 12, 2020</span></div><div class="category-mosaic">${category('daily')}<button class="category-bubble category-new" data-action="new">${designIcon('EditorKeyboardIconPlus')}<span>Add record</span></button>${category('ideas')}${category('travel')}${category('reading')}${category('feelings')}${category('plans')}</div>${drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${drafts.length}</button>`:''}</section>`;
+export function homeMarkup(notes, drafts, now = new Date(), preferences = {}) {
+  const archive={...preferences,notes}, tags=selectedHomeTags(archive);
+  const bubble = (tag,index) => { const c=CATEGORIES[index], count=recordsWithTag(notes,tag).length; return `<button class="category-bubble category-${c.id}" data-action="home-tag" data-tag="${escapeHTML(tag)}" aria-label="${escapeHTML(tag)}, ${count} records" style="--category-art:url('./assets/figma/${c.asset}.svg')"><strong>${escapeHTML(tag)}</strong><span>${count} records</span></button>`; };
+  return `<section class="record-home" aria-label="Record"><div class="home-date"><strong>${now.getDate()}</strong><span>${new Intl.DateTimeFormat('en-US',{month:'long'}).format(now)} &nbsp;|&nbsp; ${new Intl.DateTimeFormat('en-US',{weekday:'long'}).format(now)}</span></div><div class="home-memory"><p>A falling leaf holds the turning world and its quiet thoughts.</p><span>— Jun 12, 2020</span></div><div class="home-tag-actions"><button data-action="all-home-tags">All tags</button><button data-action="edit-home-tags">Edit home tags</button></div><div class="category-mosaic">${tags.map(bubble).join('')}<button class="category-bubble category-new" data-action="new">${designIcon('EditorKeyboardIconPlus')}<span>Add record</span></button></div>${!tags.length?'<p class="home-tag-empty">Choose your home tags to see their records here.</p>':''}${drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${drafts.length}</button>`:''}</section>`;
 }
 export function categoryPicker(note) {
   return `<label class="category-picker">Category<select id="note-category" aria-label="Category">${CATEGORIES.map(c=>`<option value="${c.id}" ${categoryOf(note)===c.id?'selected':''}>${c.title}</option>`).join('')}</select></label>`;
@@ -20,7 +21,7 @@ export function findHeader(state, tags) {
 }
 
 export function tagGroupsMarkup(notes, tags) {
-  const group=tag=>`<button class="tag-group ${tag==='Colors'?'colors':''} ${tag==='Shows'?'shows':''}" data-action="filter-tag" data-tag="${escapeHTML(tag)}"><div class="tag-preview" aria-hidden="true"><i></i><i></i></div><strong>${escapeHTML(tag)}</strong><span>${notes.filter(n=>n.tags.includes(tag)).length} records</span></button>`;
+  const group=tag=>`<button class="tag-group ${tag==='Colors'?'colors':''} ${tag==='Shows'?'shows':''}" data-action="filter-tag" data-tag="${escapeHTML(tag)}"><div class="tag-preview" aria-hidden="true"><i></i><i></i></div><strong>${escapeHTML(tag)}</strong><span>${recordsWithTag(notes,tag).length} records</span></button>`;
   return `<div class="tag-groups">${[0,1].map(c=>`<div class="masonry-column">${tags.filter((_,i)=>i%2===c).map(group).join('')}</div>`).join('')}</div>`;
 }
 export function detailMarkup(note, attachments) {

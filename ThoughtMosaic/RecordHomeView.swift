@@ -5,9 +5,14 @@ struct RecordHomeView: View {
     @EnvironmentObject private var store: MosaicStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var entryLab = false
+    @State private var choosingHomeTags = false
     @State private var pendingCapture: CaptureSession?
     let capture: (MosaicNote, CaptureEntry) -> Void
-    private func count(_ category: MosaicCategory) -> Int { store.archive.notes.filter { $0.resolvedCategory == category }.count }
+    private let slots: [(asset: String, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat)] = [
+        ("HomeCategoryDailyNotes",20,369,128,121), ("HomeCategoryIdeas",270,356,112,104),
+        ("HomeCategoryTravel",76,477,149,111), ("HomeCategoryReading",232,479,138,111),
+        ("HomeCategoryFeelings",20,590,166,112), ("HomeCategoryPlans",194,616,188,94)
+    ]
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -26,63 +31,134 @@ struct RecordHomeView: View {
                     Text("— Jun 12, 2020").font(MosaicFont.body).foregroundStyle(MosaicTheme.ink)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }.padding(.top, 23).padding(.bottom, 7)
+                HStack {
+                    NavigationLink { AllRecordTagsView(capture: capture) } label: { Text("All tags") }
+                        .accessibilityIdentifier("allHomeTags")
+                    Spacer()
+                    Button("Edit home tags") { choosingHomeTags = true }.accessibilityIdentifier("editHomeTags")
+                }.font(MosaicFont.meta).frame(minHeight: 44)
                 GeometryReader { geometry in
                     let scale = geometry.size.width / 362
                     ZStack(alignment: .topLeading) {
-                        bubble(.daily, x: 20, y: 369, width: 128, height: 121, scale: scale)
+                        ForEach(Array(store.archive.visibleHomeTags.enumerated()), id: \.element) { index, tag in
+                            bubble(tag, slot: index, scale: scale)
+                        }
                         Button { capture(MosaicNote(), .direct) } label: {
                             VStack(spacing: 9) { Image("EditorKeyboardIconPlus"); Text("Add record").font(MosaicFont.label) }
                                 .frame(width: 104 * scale, height: 110 * scale)
                                 .background { Image("HomeCategoryAddRecord").resizable().scaledToFit() }
                         }.buttonStyle(.plain).position(x: 180 * scale, y: 55 * scale).accessibilityIdentifier("newNote").contextMenu {Button("Quick capture demo") {entryLab=true}.accessibilityIdentifier("entryLab");Button("Try the Figma example") {capture(MosaicNote(text:"Their gestures feel so natural. I want to use them in my next figure drawing.",tags:["Street observation","Drawing reference"],attachments:[.init(kind:.sample,filename:"")]),.sample)}.accessibilityIdentifier("sampleFlow")}
-                        bubble(.ideas, x: 270, y: 356, width: 112, height: 104, scale: scale)
-                        bubble(.travel, x: 76, y: 477, width: 149, height: 111, scale: scale)
-                        bubble(.reading, x: 232, y: 479, width: 138, height: 111, scale: scale)
-                        bubble(.feelings, x: 20, y: 590, width: 166, height: 112, scale: scale)
-                        bubble(.plans, x: 194, y: 616, width: 188, height: 94, scale: scale)
                     }
                 }.aspectRatio(362 / 380, contentMode: .fit)
+                if store.archive.visibleHomeTags.isEmpty {
+                    Text("Choose your home tags to see their records here.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)
+                }
                 if let draft = store.archive.draft {
                     Button("Resume draft") { capture(draft, .direct) }.font(MosaicFont.meta)
                         .padding(.top, 12).accessibilityIdentifier("homeResumeDraft")
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 402).frame(maxWidth: .infinity)
         }.background(MosaicTheme.canvas).toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $choosingHomeTags) { HomeTagsSheet() }
             .sheet(isPresented:$entryLab,onDismiss:{if let pendingCapture {self.pendingCapture=nil;capture(pendingCapture.note,pendingCapture.entry)}}) {EntryLabView {note,entry in pendingCapture=CaptureSession(note:note,entry:entry);entryLab=false}}
     }
-    private func bubble(_ category: MosaicCategory, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
-        NavigationLink { CategoryRecordsView(category: category, capture: capture) } label: {
+    private func bubble(_ tag: String, slot: Int, scale: CGFloat) -> some View {
+        let shape = slots[slot]
+        let count = store.archive.records(tag: tag).count
+        return NavigationLink { TagRecordsView(tag: tag, capture: capture) } label: {
             VStack(spacing: 4) {
-                Text(category.title).font(MosaicFont.label).lineLimit(1).minimumScaleFactor(0.7)
-                Text("\(count(category)) records").font(MosaicFont.meta)
-            }.frame(width: width * scale, height: height * scale)
-                .background { Image(category.asset).resizable().scaledToFit() }
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).position(x: (x - 20 + width / 2) * scale, y: (y - 330 + height / 2) * scale)
-            .accessibilityIdentifier("category-\(category.rawValue)")
+                Text(tag).font(MosaicFont.label).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                Text("\(count) records").font(MosaicFont.meta)
+            }.padding(.horizontal, 8).frame(width: shape.width * scale, height: shape.height * scale)
+                .background { Image(shape.asset).resizable().scaledToFit() }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .position(x: (shape.x - 20 + shape.width / 2) * scale, y: (shape.y - 330 + shape.height / 2) * scale)
+            .accessibilityIdentifier("home-tag-\(tag)")
+            .accessibilityLabel("\(tag), \(count) records")
     }
 }
 
-struct CategoryRecordsView: View {
+struct TagRecordsView: View {
     @EnvironmentObject private var store: MosaicStore
-    let category: MosaicCategory
+    let tag: String
     let capture: (MosaicNote, CaptureEntry) -> Void
-    private var notes: [MosaicNote] { store.archive.notes.filter { $0.resolvedCategory == category } }
+    private var notes: [MosaicNote] { store.archive.records(tag: tag) }
     var body: some View {
         List {
-            Button { capture(MosaicNote(category:category),.direct) } label: {Label("Add record",systemImage:"plus")}.accessibilityIdentifier("categoryNewNote")
-            if notes.isEmpty {
-                ContentUnavailableView("No \(category.title) yet", systemImage: "square.and.pencil",
-                                       description: Text("Tap the plus button to add a record."))
-            }
+            Button { capture(MosaicNote(tags: [tag]), .direct) } label: { Label("Add record", systemImage: "plus") }
+                .accessibilityIdentifier("tagNewNote")
+            Text("\(notes.count) records").font(MosaicFont.meta)
+            if notes.isEmpty { ContentUnavailableView("No records yet", systemImage: "tag", description: Text("Records saved with this tag appear here.")) }
             ForEach(notes) { note in
-                Button { capture(note, .direct) } label: {
+                NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: capture) } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(note.title).lineLimit(3).foregroundStyle(MosaicTheme.ink)
                         Text(note.createdAt, format: .dateTime.month().day()).font(.caption).foregroundStyle(.secondary)
                     }
+                }.accessibilityIdentifier("tag-record-\(note.id)")
+            }
+        }.wireframePage(tag)
+    }
+}
+
+struct AllRecordTagsView: View {
+    @EnvironmentObject private var store: MosaicStore
+    @State private var query = ""
+    let capture: (MosaicNote, CaptureEntry) -> Void
+    var body: some View {
+        List {
+            TextField("Search tags", text: $query).accessibilityIdentifier("allTagsSearch")
+            if store.archive.allTags.isEmpty { Text("Add a tag when saving your first record.").foregroundStyle(.secondary) }
+            ForEach(store.archive.allTags.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }, id: \.self) { tag in
+                NavigationLink { TagRecordsView(tag: tag, capture: capture) } label: {
+                    HStack { Text(tag); Spacer(); Text("\(store.archive.records(tag: tag).count) records").font(MosaicFont.meta).foregroundStyle(.secondary) }
                 }
             }
-        }.wireframePage(category.title)
+        }.wireframePage("All tags")
+    }
+}
+
+struct HomeTagsSheet: View {
+    @EnvironmentObject private var store: MosaicStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: [String] = []
+    @State private var query = ""
+    private var tags: [String] { store.archive.allTags.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) } }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("Choose up to 6 tags for your home screen. Other tags and records stay in All tags.").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(chosen.count) of 6 selected").accessibilityIdentifier("homeTagsCount")
+                    TextField("Search tags", text: $query).accessibilityIdentifier("homeTagsSearch")
+                }
+                Section {
+                    ForEach(tags, id: \.self) { tag in
+                        let selected = chosen.contains(tag)
+                        Button {
+                            if selected { chosen.removeAll { $0 == tag } }
+                            else if chosen.count < MosaicArchive.homeTagLimit { chosen.append(tag) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                Text(tag).foregroundStyle(MosaicTheme.ink)
+                                Spacer()
+                                Text("\(store.archive.records(tag: tag).count)").foregroundStyle(.secondary)
+                            }.frame(minHeight: 32)
+                        }.disabled(!selected && chosen.count >= MosaicArchive.homeTagLimit)
+                            .accessibilityIdentifier("home-select-\(tag)")
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                if store.archive.allTags.isEmpty { Text("Create tags when saving a record or in Profile → Tag management.") }
+            }.navigationTitle("Home tags").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { if store.update({ $0.setHomeTags(chosen) }) { dismiss() } }
+                            .accessibilityIdentifier("saveHomeTags")
+                    }
+                }
+        }.onAppear { chosen = store.archive.visibleHomeTags }.presentationDragIndicator(.visible)
     }
 }

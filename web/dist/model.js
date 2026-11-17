@@ -16,6 +16,25 @@ export function normalizeTags(tags) {
     seen.add(key); return true;
   });
 }
+export const HOME_TAG_LIMIT = 6;
+export function archiveTags(archive) {
+  return normalizeTags([...(archive.customTags || []), ...archive.notes.filter(n=>!n.deletedAt).flatMap(n=>n.tags), ...(archive.homeTags || [])]);
+}
+export function recordsWithTag(notes, tag) {
+  return notes.filter(n=>!n.deletedAt && n.tags.some(t=>t.toLocaleLowerCase()===tag.toLocaleLowerCase()));
+}
+export function selectedHomeTags(archive, selection = archive.homeTags) {
+  const tags = archiveTags(archive);
+  return normalizeTags(selection ?? tags).map(t=>tags.find(v=>v.toLocaleLowerCase()===t.toLocaleLowerCase())).filter(Boolean).slice(0, HOME_TAG_LIMIT);
+}
+function rememberTags(tx, tags) {
+  const store=tx.objectStore('workspace'), request=store.get('main');
+  request.onsuccess=()=>{const workspace=request.result||{boards:[],profile:{name:'My space'},customTags:[]}; workspace.customTags=normalizeTags([...(workspace.customTags||[]),...tags]);store.put(workspace,'main');};
+}
+export async function saveHomeTags(tags) {
+  const archive=await readArchive();
+  return updateWorkspace(w=>{w.homeTags=selectedHomeTags(archive,tags);});
+}
 export function newNote() {
   const now = new Date().toISOString();
   return { id: crypto.randomUUID(), text: '', tags: [], attachments: [], createdAt: now, updatedAt: now, category: 'daily' };
@@ -25,14 +44,14 @@ export function title(note) { return note.titleText?.trim() || note.text.trim().
 export function signature(note) { return JSON.stringify([note.titleText, note.textStyle, note.checklist, note.table, note.text, normalizeTags(note.tags), note.attachments.map(a => a.id), categoryOf(note)]); }
 export function matches(note, query, tag = '') {
   const q = query.trim().toLocaleLowerCase();
-  return (!tag || note.tags.includes(tag)) && (!q || `${note.titleText||''} ${note.text} ${note.tags.join(' ')} ${(note.checklist||[]).map(i=>i.text).join(' ')} ${(note.table||[]).flat().join(' ')}`.toLocaleLowerCase().includes(q));
+  return (!tag || note.tags.some(t=>t.toLocaleLowerCase()===tag.toLocaleLowerCase())) && (!q || `${note.titleText||''} ${note.text} ${note.tags.join(' ')} ${(note.checklist||[]).map(i=>i.text).join(' ')} ${(note.table||[]).flat().join(' ')}`.toLocaleLowerCase().includes(q));
 }
 export function filterNotes(notes, {query='',tag='',category='',favoritesOnly=false,since=null}={}) {
   return notes.filter(n => matches(n,query,tag) && (!category || categoryOf(n)===category)
     && (!favoritesOnly || n.isFavorite===true) && (!since || Date.parse(n.createdAt)>=Date.parse(since)));
 }
 export async function updateNoteMetadata(id, changes) {
-  return transaction(['notes','drafts'],'readwrite',tx=>{
+  return transaction(['notes','drafts','workspace'],'readwrite',tx=>{
     let updated;
     const store=tx.objectStore('notes');
     const request=store.get(id);
@@ -43,6 +62,7 @@ export async function updateNoteMetadata(id, changes) {
       if (Array.isArray(changes.tags)) patch.tags=normalizeTags(changes.tags);
       updated={...request.result,...patch,updatedAt:new Date().toISOString()};
       store.put(updated);
+      rememberTags(tx, [...request.result.tags,...updated.tags]);
       const draft=tx.objectStore('drafts').get(id);
       draft.onsuccess=()=>{if(draft.result) tx.objectStore('drafts').put({...draft.result,...patch,baseUpdatedAt:updated.updatedAt});};
     };
@@ -95,19 +115,20 @@ export async function saveNote(note, expectedUpdatedAt = null) {
   const saved = prepareSave(note);
   const db = await database();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(['notes', 'drafts'], 'readwrite');
+    const tx = db.transaction(['notes', 'drafts', 'workspace'], 'readwrite');
     let conflict = false;
     const request = tx.objectStore('notes').get(note.id);
     request.onsuccess = () => {
       if ((request.result?.updatedAt ?? null) !== expectedUpdatedAt) { conflict = true; tx.abort(); return; }
       tx.objectStore('notes').put(saved);
+      rememberTags(tx, [...(request.result?.tags||[]),...saved.tags]);
       tx.objectStore('drafts').delete(note.id);
     };
     tx.oncomplete = () => resolve(saved);
     tx.onerror = tx.onabort = () => reject(conflict ? new Error('This record changed in another tab. Your edits were kept as a draft. Reopen to review them.') : tx.error);
   });
 }
-export async function deleteNote(id) { return transaction(['notes', 'drafts'], 'readwrite', tx => { const store=tx.objectStore('notes'),r=store.get(id);r.onsuccess=()=>{if(r.result)store.put({...r.result,deletedAt:new Date().toISOString(),updatedAt:new Date().toISOString()});};tx.objectStore('drafts').delete(id); }); }
+export async function deleteNote(id) { return transaction(['notes', 'drafts', 'workspace'], 'readwrite', tx => { const store=tx.objectStore('notes'),r=store.get(id);r.onsuccess=()=>{if(r.result){rememberTags(tx,r.result.tags);store.put({...r.result,deletedAt:new Date().toISOString(),updatedAt:new Date().toISOString()});}};tx.objectStore('drafts').delete(id); }); }
 export async function importNotes(notes) {
   return transaction(['notes'], 'readwrite', tx => {
     // A restored copy gets a fresh ID, so import never overwrites existing work.
@@ -122,7 +143,7 @@ export async function updateWorkspace(change){return transaction(['workspace'],'
 export async function changeBoard(id,change){return updateWorkspace(w=>{const b=w.boards.find(b=>b.id===id);if(!b)throw new Error('The board was removed. Refresh this page.');change(b);b.updatedAt=new Date().toISOString();});}
 export async function restoreNote(id){return transaction(['notes'],'readwrite',tx=>{const store=tx.objectStore('notes'),r=store.get(id);r.onsuccess=()=>{if(r.result){const n=r.result;delete n.deletedAt;store.put(n);}};});}
 export async function purgeNote(id){return transaction(['notes','workspace'],'readwrite',tx=>{tx.objectStore('notes').delete(id);const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{if(r.result){for(const b of r.result.boards){b.cards=b.cards.filter(c=>c.noteID!==id);b.connections=b.connections.filter(l=>l.from!==id&&l.to!==id);}w.put(r.result,'main');}};});}
-export async function renameTag(oldName,newName){return transaction(['notes','drafts','workspace'],'readwrite',tx=>{const replace=values=>normalizeTags(values.flatMap(t=>t.toLocaleLowerCase()===oldName.toLocaleLowerCase()?(newName?[newName]:[]):[t]));for(const name of ['notes','drafts']){const s=tx.objectStore(name),r=s.getAll();r.onsuccess=()=>r.result.forEach(n=>s.put({...n,tags:replace(n.tags)}));}const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{const value=r.result||{boards:[],profile:{name:'My space'},customTags:[]};value.customTags=replace(value.customTags);w.put(value,'main');};});}
+export async function renameTag(oldName,newName){return transaction(['notes','drafts','workspace'],'readwrite',tx=>{const replace=values=>normalizeTags(values.flatMap(t=>t.toLocaleLowerCase()===oldName.toLocaleLowerCase()?(newName?[newName]:[]):[t]));for(const name of ['notes','drafts']){const s=tx.objectStore(name),r=s.getAll();r.onsuccess=()=>r.result.forEach(n=>s.put({...n,tags:replace(n.tags)}));}const w=tx.objectStore('workspace'),r=w.get('main');r.onsuccess=()=>{const value=r.result||{boards:[],profile:{name:'My space'},customTags:[]};value.customTags=replace(value.customTags||[]);if(Array.isArray(value.homeTags))value.homeTags=replace(value.homeTags);w.put(value,'main');};});}
 
 export async function importWorkspace(backup){return transaction(['notes','workspace'],'readwrite',tx=>{for(const n of backup.notes)tx.objectStore('notes').put(n);const store=tx.objectStore('workspace'),r=store.get('main');r.onsuccess=()=>{const w=r.result||{boards:[],profile:{name:'My space'},customTags:[]};w.boards.push(...backup.boards);w.customTags=normalizeTags([...w.customTags,...backup.customTags]);if(backup.profile&&(!w.profile||w.profile.name==='My space'&&!w.profile.handle&&!w.profile.bio&&!w.profile.avatar))w.profile=backup.profile;store.put(w,'main');};});}
 async function expireTrash(){return transaction(['notes','workspace'],'readwrite',tx=>{const store=tx.objectStore('notes'),r=store.getAll();r.onsuccess=()=>{const ids=new Set(r.result.filter(n=>n.deletedAt&&Date.now()-Date.parse(n.deletedAt)>=30*86400000).map(n=>n.id));if(!ids.size)return;for(const id of ids)store.delete(id);const w=tx.objectStore('workspace'),q=w.get('main');q.onsuccess=()=>{if(q.result){for(const b of q.result.boards){b.cards=b.cards.filter(c=>!ids.has(c.noteID));b.connections=b.connections.filter(l=>!ids.has(l.from)&&!ids.has(l.to));}w.put(q.result,'main');}};};});}

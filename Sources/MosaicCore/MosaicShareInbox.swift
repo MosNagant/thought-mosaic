@@ -7,6 +7,25 @@ public struct MosaicShareInbox {
     public let directory: URL
     public init(directory: URL) { self.directory = directory }
 
+    /// Only the main app publishes this catalog. The extension never writes the archive.
+    public func publishTags(_ tags: [String]) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try PropertyListEncoder().encode(MosaicNote.normalizedTags(tags))
+            .write(to: directory.appendingPathComponent("tags.plist"), options: .atomic)
+    }
+    public func availableTags() throws -> [String] {
+        let catalog = directory.appendingPathComponent("tags.plist")
+        var tags = FileManager.default.fileExists(atPath: catalog.path)
+            ? try PropertyListDecoder().decode([String].self, from: Data(contentsOf: catalog)) : []
+        // Include tags created by earlier shares before the app has next opened.
+        if FileManager.default.fileExists(atPath: directory.path) {
+            for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+                if let data = try? Data(contentsOf: file), let item = try? JSONDecoder().decode(Item.self, from: data) { tags += item.note.tags }
+            }
+        }
+        return MosaicNote.normalizedTags(tags)
+    }
+
     public struct Item: Codable, Sendable {
         public var note: MosaicNote
         public var media: [String: Data]

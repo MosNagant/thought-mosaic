@@ -1,3 +1,4 @@
+import { archiveTags, selectedHomeTags, recordsWithTag, saveHomeTags, HOME_TAG_LIMIT } from './model.js';
 import { profileMarkup, bindProfile } from './profile.js';
 import { encodeBackup, decodeBackup } from './backup.js';
 import { importWorkspace, seedWireframeExamples } from './model.js';
@@ -33,7 +34,7 @@ const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('
 function url(blob) { const value = URL.createObjectURL(blob); objectURLs.push(value); return value; }
 function releaseURLs() { objectURLs.forEach(value => URL.revokeObjectURL(value)); objectURLs = []; }
 function date(value, full = false) { return new Intl.DateTimeFormat('en-US', full ? { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: '2-digit', day: '2-digit' }).format(new Date(value)); }
-function allTags() { return normalizeTags([...state.notes.flatMap(n => n.tags), ...state.drafts.flatMap(n => n.tags), ...DEFAULT_TAGS]); }
+function allTags() { return normalizeTags([...archiveTags(state), ...state.drafts.flatMap(n => n.tags)]); }
 function notify(message) { clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').classList.add('visible'); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4500); }
 function report(error) { console.error(error); notify(error?.message || 'The action did not complete. Please try again.'); }
 function storageFailed(error) { state.storageError = 'Content could not be saved. Check browser storage and available space. Your text is still on this page.'; updateDraftStatus('Draft could not be saved'); report(error); }
@@ -43,7 +44,7 @@ function editableUnsaved() { return ['editor','review'].includes(state.view) && 
 
 function render() {
   releaseURLs(); app.onclick=null;
-  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
+  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
   if (state.view === 'profile') bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
   if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>{state.detailReturn='board';state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
   if(state.view==='review')$('#note-category')?.addEventListener('change',e=>{state.note.category=e.target.value;scheduleDraft();});
@@ -60,15 +61,15 @@ function render() {
   }
 }
 function libraryMarkup() {
-  const tags=normalizeTags(state.notes.flatMap(n=>n.tags));
-  return `${findHeader(state,tags)}${state.drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${state.drafts.length}</button>`:''}<span id="result-count" class="sr-only"></span><div class="note-grid ${state.layout==='list'?'list-layout':'masonry-layout'}" id="note-grid">${cardsMarkup()}</div>`;
+  const tags=archiveTags(state);
+  return `${state.homeTagRoute?'<button class="text-button home-tag-back" data-action="home-tag-back">← Record</button>':''}${findHeader(state,tags)}${state.drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${state.drafts.length}</button>`:''}<span id="result-count" class="sr-only"></span><div class="note-grid ${state.layout==='list'?'list-layout':'masonry-layout'}" id="note-grid">${cardsMarkup()}</div>`;
 }
 function filteredNotes() { return filterNotes(state.filter==='drafts'?state.drafts:state.notes, {query:state.query,tag:state.tag,category:state.category,favoritesOnly:state.favoritesOnly,since:state.since}); }
 function detailAttachments() {
   return `<div class="detail-materials">${state.note.attachments.map(a=>a.kind==='sample'?sampleArt:a.kind==='file'?`<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>`:a.kind==='audio'?`<audio controls src="${url(a.blob)}" aria-label="Audio recording"></audio>`:`<img src="${url(a.blob)}" alt="Record attachment">`).join('')}</div>`;
 }
 function cardsMarkup() {
-  const tags=normalizeTags(state.notes.flatMap(n=>n.tags));
+  const tags=archiveTags(state);
   if(state.filter!=='drafts' && state.tagOverview && state.layout==='grid' && !state.query && !state.tag && !state.category && !state.favoritesOnly && !state.since && tags.length) return tagGroupsMarkup(state.notes,tags);
   const items=filteredNotes();
   if (!items.length) return `<div class="empty"><h3>No records found</h3><p>Try a different search or add a new record.</p></div>`;
@@ -114,6 +115,7 @@ async function openEditor(note = newNote(), base = null) {
   render(); window.scrollTo(0, 0);
 }
 async function goLibrary(filter = state.filter, tag = '', category = '') {
+  state.homeTagRoute=false;
   state.category = category;
   await refresh(); state.tagOverview=false; state.view = 'library'; state.note = null; state.original = null; state.filter = filter; state.tag = tag; state.query = ''; state.busy = false; render(); renderCards(); window.scrollTo(0, 0);
 }
@@ -152,6 +154,28 @@ async function save() {
     pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt; state.view = state.captureBoard?'board':'home';state.captureBoard=null;
     await refresh(); channel?.postMessage('changed'); render(); notify('Saved successfully'); window.scrollTo(0, 0);
   } catch (e) { report(e); updateDraftStatus('Not saved. Your content is still here.'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').textContent = 'Save'; }
+}
+
+function openHomeTags(editing) {
+  let chosen = selectedHomeTags(state);
+  const tags=archiveTags(state);
+  openDialog(`${dialogHeader(editing?'Home tags':'All tags')}<div class="dialog-body home-tags-dialog">${editing?'<p>Choose up to 6 tags for your home screen. Other tags and records stay in All tags.</p><p id="home-tag-count" role="status"></p>':''}<input id="home-tag-search" class="tag-search" type="search" placeholder="Search tags" aria-label="Search tags"><div class="dialog-scroll" id="home-tag-options"></div>${editing?'<button class="btn primary" id="save-home-tags">Done</button>':''}</div>`);
+  const draw=()=>{
+    const query=$('#home-tag-search').value.trim().toLocaleLowerCase();
+    if(editing)$('#home-tag-count').textContent=`${chosen.length} of 6 selected`;
+    $('#home-tag-options').innerHTML=tags.filter(t=>t.toLocaleLowerCase().includes(query)).map(tag=>{
+      const selected=chosen.includes(tag),count=recordsWithTag(state.notes,tag).length;
+      return `<button class="home-tag-option" data-home-option="${esc(tag)}" ${editing?`aria-pressed="${selected}" ${!selected&&chosen.length>=HOME_TAG_LIMIT?'disabled':''}`:''}>${editing?`<span aria-hidden="true">${selected?'●':'○'}</span>`:''}<strong>${esc(tag)}</strong><span>${count} records</span></button>`;
+    }).join('')||'<p>No tags found. Create tags when saving a record or in Profile → Tag management.</p>';
+    document.querySelectorAll('[data-home-option]').forEach(button=>button.onclick=async()=>{
+      const tag=button.dataset.homeOption;
+      if(editing){chosen=chosen.includes(tag)?chosen.filter(t=>t!==tag):[...chosen,tag].slice(0,HOME_TAG_LIMIT);draw();}
+      else {closeDialog();state.favoritesOnly=false;state.since=null;await goLibrary('all',tag);state.homeTagRoute=true;render();}
+    });
+  };
+  $('#home-tag-search').oninput=draw;
+  if(editing)$('#save-home-tags').onclick=async()=>{try{await saveHomeTags(chosen);closeDialog();await refresh();render();channel?.postMessage('changed');notify('Home tags updated');}catch(error){report(error);}};
+  draw();
 }
 
 function openTags() {
@@ -322,6 +346,10 @@ app.addEventListener('click', async event => {
       case 'next-entry': { const next = ENTRY_ORDER[(ENTRY_ORDER.indexOf(state.note.entryMethod) + 1) % ENTRY_ORDER.length]; await openEntries(next); break; }
       case 'home': await requestExit(async () => { await refresh(); state.view = 'home'; render(); window.scrollTo(0,0); }); break;
       case 'tab': await requestExit(async () => { await refresh(); if (button.dataset.view==='library') {await goLibrary('all');state.tagOverview=true;render();} else { state.view=button.dataset.view; render(); window.scrollTo(0,0); } }); break;
+      case 'edit-home-tags': openHomeTags(true); break;
+      case 'all-home-tags': openHomeTags(false); break;
+      case 'home-tag': state.favoritesOnly=false;state.since=null;await goLibrary('all',button.dataset.tag);state.homeTagRoute=true;render(); break;
+      case 'home-tag-back': state.view='home';state.homeTagRoute=false;render();break;
       case 'category': await requestExit(() => goLibrary('all', '', button.dataset.category)); break;
       case 'new-category': await requestExit(() => openEditor({...newNote(),category:state.category || 'daily'})); break;
       case 'done': case 'all': await requestExit(() => goLibrary('all')); break;
@@ -405,7 +433,9 @@ document.addEventListener('keydown', event => {
 window.addEventListener('beforeunload', event => { if (pendingDraft || state.busy || state.recording) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && state.view === 'editor') { stopRecording().then(() => persistDraft()).catch(storageFailed); } });
 window.addEventListener('pagehide', () => { audioRequest++; cameraRequest++; audioStream?.getTracks().forEach(t => t.stop()); cameraStream?.getTracks().forEach(t => t.stop()); });
-if (channel) channel.onmessage = async () => { if (state.view === 'library') { await refresh(); render(); renderCards(); } };
+async function refreshVisibleRecords() { if (['home','library','profile'].includes(state.view) && !dialog.open) { await refresh(); render(); } }
+if (channel) channel.onmessage = () => refreshVisibleRecords().catch(report);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshVisibleRecords().catch(report);});
 try { await seedWireframeExamples(); await refresh(); const entry = new URL(location.href).searchParams.get('entry'); if (ENTRY_PLANS[entry]) await openEntries(entry); else { render(); renderCards(); } } catch (error) { state.storageError = 'Browser storage is unavailable. Allow this site to save local data and reopen it.'; render(); report(error); }
 
 function showFindFilter() {

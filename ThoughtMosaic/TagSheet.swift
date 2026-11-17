@@ -33,9 +33,9 @@ struct TagSheet: View {
                     Text(cleaned.isEmpty ? "Recent tags" : "Search results").font(.subheadline.bold())
                     TagFlow(spacing: 10) {
                         ForEach(tags, id: \.self) { tag in
-                            Button { toggle(tag) } label: { TagChip(text: tag, selected: chosen.contains(tag)) }
+                            Button { toggle(tag) } label: { TagChip(text: tag, selected: isChosen(tag)) }
                                 .buttonStyle(.plain)
-                                .accessibilityAddTraits(chosen.contains(tag) ? .isSelected : [])
+                                .accessibilityAddTraits(isChosen(tag) ? .isSelected : [])
                         }
                     }
                     if !cleaned.isEmpty && !tags.contains(where: { $0.lowercased() == cleaned.lowercased() }) {
@@ -68,8 +68,9 @@ struct TagSheet: View {
     }
 
     private func toggle(_ tag: String) {
-        if chosen.contains(tag) { chosen.removeAll { $0 == tag } } else { chosen.append(tag) }
+        if isChosen(tag) { chosen.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame } } else { chosen.append(tag) }
     }
+    private func isChosen(_ tag: String) -> Bool { chosen.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
     private func createTag() {
         guard !cleaned.isEmpty else { return }
         chosen = MosaicNote.normalizedTags(chosen + [cleaned])

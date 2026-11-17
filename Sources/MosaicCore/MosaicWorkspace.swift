@@ -50,10 +50,26 @@ public struct MosaicProfile: Codable, Equatable, Sendable {
 }
 public extension MosaicArchive {
     var visibleBoards: [MosaicBoard] { (boards ?? []).sorted { $0.updatedAt > $1.updatedAt } }
-    var allTags: [String] { MosaicNote.normalizedTags((customTags ?? []) + notes.flatMap(\.tags)) }
+    var allTags: [String] { MosaicNote.normalizedTags((customTags ?? []) + notes.flatMap(\.tags) + (homeTags ?? [])) }
+    static var homeTagLimit: Int { 6 }
+    var visibleHomeTags: [String] {
+        let available = allTags
+        return Array(MosaicNote.normalizedTags(homeTags ?? available).compactMap { name in
+            available.first { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }.prefix(Self.homeTagLimit))
+    }
+    func records(tag: String) -> [MosaicNote] {
+        notes.filter { $0.deletedAt == nil && $0.tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
+    }
+    mutating func setHomeTags(_ tags: [String]) {
+        homeTags = Array(MosaicNote.normalizedTags(tags).compactMap { name in
+            allTags.first { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }.prefix(Self.homeTagLimit))
+    }
     mutating func saveBoard(_ board: MosaicBoard) { var value = board; value.updatedAt = Date(); boards = (boards ?? []).filter { $0.id != value.id } + [value] }
     mutating func trashNote(_ id: UUID, now: Date = Date()) {
         guard var note = notes.first(where: { $0.id == id }) else { return }
+        customTags = allTags
         note.deletedAt = now; notes.removeAll { $0.id == id }; trash = (trash ?? []).filter { $0.id != id } + [note]
         if draft?.id == id { draft = nil }
     }
@@ -72,6 +88,7 @@ public extension MosaicArchive {
         for i in (trash ?? []).indices { let value = tags(trash?[i].tags ?? []); trash?[i].tags = value }
         if draft != nil { let value = tags(draft?.tags ?? []); draft?.tags = value }
         customTags = tags(customTags ?? [])
+        if let selected = homeTags { homeTags = tags(selected) }
     }
 }
 

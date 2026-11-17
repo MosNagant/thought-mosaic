@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryOf, newNote, prepareSave, signature, filterNotes } from '../dist/model.js';
+import { categoryOf, newNote, prepareSave, signature, filterNotes, archiveTags, selectedHomeTags, recordsWithTag } from '../dist/model.js';
 import { homeMarkup } from '../dist/workspace.js';
 
 test('legacy records stay in daily notes and category edits are dirty', () => {
@@ -11,13 +11,24 @@ test('legacy records stay in daily notes and category edits are dirty', () => {
   assert.equal(prepareSave(moved).category, 'travel');
   assert.equal(prepareSave(moved).id, old.id);
 });
-test('home uses actual counts and preserves the original wireframe quote', () => {
-  const notes = [{...newNote(), text:'<script>alert(1)</script>',category:'travel'}, {...newNote(),text:'Idea',category:'ideas'}];
-  const html=homeMarkup(notes,[],new Date('2026-11-13T12:00:00'));
+test('home uses saved tags, case-insensitive counts and keeps the original quote', () => {
+  const notes=[{...newNote(),text:'A',tags:['Poster','Colors']},{...newNote(),text:'B',tags:['poster']},{...newNote(),text:'Trash',tags:['Poster'],deletedAt:'2026-11-17T00:00:00Z'}];
+  const prefs={customTags:['Poster','Colors','Unused','<img onerror=bad>'],homeTags:['Poster','Colors','Unused','<img onerror=bad>']};
+  const html=homeMarkup(notes,[],new Date('2026-11-17T12:00:00'),prefs);
   assert.match(html,/A falling leaf holds the turning world/);
-  assert.doesNotMatch(html,/<script>/);
-  assert.equal((html.match(/1 records/g)||[]).length,2);
-  assert.equal((html.match(/0 records/g)||[]).length,4);
+  assert.match(html,/Poster, 2 records/);assert.match(html,/Colors, 1 records/);
+  assert.match(html,/Unused, 0 records/);assert.doesNotMatch(html,/<img onerror/);
+  assert.deepEqual(recordsWithTag(notes,'POSTER').map(n=>n.text),['A','B']);
+  assert.equal(filterNotes(notes.filter(n=>!n.deletedAt),{tag:'POSTER'}).length,2);
+});
+test('home tag preferences distinguish defaults, empty selection, long lists and hidden records',()=>{
+  const archive={notes:[{...newNote(),text:'Hidden record',tags:['Tag8']}],customTags:Array.from({length:12},(_,i)=>`Tag${i}`)};
+  assert.equal(selectedHomeTags(archive).length,6);
+  assert.deepEqual(selectedHomeTags({...archive,homeTags:[]}),[]);
+  assert.deepEqual(selectedHomeTags(archive,['tag8','Tag8','Tag11','missing']),['Tag8','Tag11']);
+  assert.equal(archiveTags(archive).length,12);
+  assert.equal(recordsWithTag(archive.notes,'Tag8').length,1);
+  assert.equal(selectedHomeTags(JSON.parse(JSON.stringify({...archive,homeTags:['Tag8']})))[0],'Tag8');
 });
 test('find combines category, tag, search, favorites and date', () => {
   const n={...newNote(),text:'Poster colors',tags:['Poster'],category:'ideas',isFavorite:true,createdAt:'2026-11-13T00:00:00Z'};

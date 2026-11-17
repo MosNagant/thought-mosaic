@@ -31,11 +31,13 @@ final class ShareCaptureModel: ObservableObject {
     @Published var saved = false
     @Published var loadedSuccessfully = false
     @Published var error: String?
+    @Published var availableTags: [String] = []
     private var media: [String: Data] = [:]
 
     func load(_ items: [NSExtensionItem]) async {
         defer { loading = false }
         do {
+            availableTags = try MosaicShareInbox.shared().availableTags()
             for provider in items.flatMap({ $0.attachments ?? [] }) {
                 try Task.checkCancellation()
                 if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
@@ -155,7 +157,7 @@ private struct ShareCaptureView: View {
                     if model.saved {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 60)).padding(.top, 30)
                         Text("Saved successfully").font(.title.bold()).accessibilityIdentifier("sharedSaved")
-                        Text("Your shared content is saved. Open Thought Mosaic to add it to your records.")
+                        Text("Your shared content is saved. When you return to Thought Mosaic, its tags and record counts update automatically.")
                             .foregroundStyle(.secondary)
                         Button("Done", action: close).buttonStyle(MosaicButtonStyle(primary: true))
                     } else {
@@ -203,7 +205,7 @@ private struct ShareCaptureView: View {
                 Button("Discard", role: .destructive, action: close)
             } message: { Text("Unsaved text will be discarded. The original image stays in its source app.") }
             .sheet(isPresented: $showTags) {
-                TagSheet(selected: model.note.tags, recent: ["Street observation", "Drawing references", "Figure poses", "Daily life"]) { model.note.tags = $0 }
+                TagSheet(selected: model.note.tags, recent: model.availableTags) { model.note.tags = $0 }
             }
         }.tint(MosaicTheme.action)
     }

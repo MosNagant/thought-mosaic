@@ -119,19 +119,22 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
     public var boards: [MosaicBoard]?
     public var profile: MosaicProfile?
     public var customTags: [String]?
+    /// nil uses the first six tags for older archives; [] intentionally hides all.
+    public var homeTags: [String]?
     public var trash: [MosaicNote]?
     public init() {}
 
     public var recentTags: [String] {
-        MosaicNote.normalizedTags(notes.sorted { $0.updatedAt > $1.updatedAt }.flatMap(\.tags)
-            + ["Street observation", "Figure poses", "Drawing reference", "Everyday ideas"])
+        MosaicNote.normalizedTags(notes.sorted { $0.updatedAt > $1.updatedAt }.flatMap(\.tags) + allTags)
     }
 
     public mutating func save(_ value: MosaicNote, now: Date = Date()) throws {
         guard value.hasContent else { throw MosaicError.emptyNote }
+        customTags = allTags
         var note = value
         note.updatedAt = now
         note.tags = MosaicNote.normalizedTags(note.tags)
+        customTags = MosaicNote.normalizedTags((customTags ?? []) + note.tags)
         notes.removeAll { $0.id == note.id }
         notes.insert(note, at: 0)
         if draft?.id == note.id { draft = nil }
@@ -145,7 +148,9 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
 
     public mutating func setTags(_ tags: [String], for id: UUID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        customTags = allTags
         notes[index].tags = MosaicNote.normalizedTags(tags)
+        customTags = MosaicNote.normalizedTags((customTags ?? []) + notes[index].tags)
         if draft?.id == id { draft?.tags = notes[index].tags }
     }
 }

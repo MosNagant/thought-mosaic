@@ -55,11 +55,11 @@ struct RootView: View {
         .task {
             guard !launched else { return }
             launched = true
-            let imported = store.importSharedCaptures()
+            store.importSharedCaptures()
             if let entry = launchRouter.pending {
                 launchRouter.pending = nil
                 route(entry)
-            } else if imported || store.sharedImportCount > 0 { selectedTab = .find }
+            }
         }
         .onOpenURL { url in
             guard url.scheme == "thoughtmosaic" else { return }

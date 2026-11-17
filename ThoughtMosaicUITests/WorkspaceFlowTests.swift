@@ -21,6 +21,23 @@ final class WorkspaceFlowTests: XCTestCase {
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Add post"].waitForExistence(timeout:4))
     }
+    func testHomeTagsSelectionPersistsAndRecordsOpen() {
+        XCTAssertTrue(app.buttons["home-tag-Poster"].waitForExistence(timeout:10))
+        app.buttons["home-tag-Poster"].tap()
+        app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'tag-record-' AND label CONTAINS %@", "Graduation show poster")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout:5))
+        app.buttons["Back"].firstMatch.tap(); app.buttons["Back"].firstMatch.tap()
+        app.buttons["editHomeTags"].tap()
+        app.buttons["home-select-Poster"].tap()
+        app.buttons["saveHomeTags"].tap()
+        XCTAssertFalse(app.buttons["home-tag-Poster"].exists)
+        app.terminate();app.launch()
+        XCTAssertTrue(app.buttons["editHomeTags"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["home-tag-Poster"].exists)
+        app.buttons["allHomeTags"].tap()
+        XCTAssertTrue(app.buttons["Poster, 4 records"].exists)
+        shot("home-all-tags")
+    }
     func testFavoritePersists() {
         app.buttons["tab-find"].tap();app.buttons["findList"].tap();app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'note-' AND label CONTAINS %@", "Graduation show poster")).firstMatch.tap()
         app.buttons["favoriteRecord"].tap();XCTAssertEqual(app.buttons["favoriteRecord"].label,"Remove favorite")

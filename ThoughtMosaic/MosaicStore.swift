@@ -25,6 +25,7 @@ final class MosaicStore: ObservableObject {
             loadFailed = true
             message = "Local records could not be read. Original files were kept.\n\(error.localizedDescription)"
         }
+        publishSharedTags()
     }
 
     @discardableResult
@@ -66,6 +67,7 @@ final class MosaicStore: ObservableObject {
             try change(&next)
             try repository.write(next)
             archive = next
+            publishSharedTags()
             return true
         } catch {
             message = "Could not save. Your content is still in the editor.\n\(error.localizedDescription)"
@@ -75,7 +77,7 @@ final class MosaicStore: ObservableObject {
 
     func importBackup(_ data: Data) -> Bool {
         guard !loadFailed else { return false }
-        do { archive = try repository.importBackup(data, into: archive); return true }
+        do { archive = try repository.importBackup(data, into: archive); publishSharedTags(); return true }
         catch { message = "Could not import the backup. Existing records were kept.\n\(error.localizedDescription)"; return false }
     }
     func permanentlyDelete(_ id: UUID) {
@@ -102,6 +104,7 @@ final class MosaicStore: ObservableObject {
         do {
             let report = try MosaicShareInbox.shared().importPending(into: repository)
             archive = report.archive
+            publishSharedTags()
             sharedImportCount += report.imported.count
             if report.failureCount > 0 { message = "\(report.failureCount) shared captures could not be imported. Originals were kept and will be retried next time." }
             return !report.imported.isEmpty
@@ -109,5 +112,12 @@ final class MosaicStore: ObservableObject {
             // The main app remains usable on builds without provisioned App Groups.
             return false
         } catch { message = "Could not import shared captures. Original files were kept.\n\(error.localizedDescription)"; return false }
+    }
+
+    private func publishSharedTags() {
+        guard !loadFailed, !ProcessInfo.processInfo.arguments.contains("--ui-testing") else { return }
+        do { try MosaicShareInbox.shared().publishTags(archive.allTags) }
+        catch MosaicShareInbox.InboxError.unavailable { }
+        catch { message = "Records are saved, but tags could not be shared with the share extension. Reopen the app to retry." }
     }
 }
