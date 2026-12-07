@@ -221,6 +221,8 @@ final class CaptureFlowTests: XCTestCase {
     func testQuickCaptureWaitsForSaveConfirmation() {
         editor.tap(); editor.typeText("Keep the save confirmation visible")
         app.buttons["saveNote"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["imageTagReview"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["saveNote"].tap()
         let done = app.buttons["saveConfirmationDone"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         // XCUIApplication.open launches a clean instance. The system URL API

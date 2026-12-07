@@ -62,11 +62,11 @@ struct CaptureView: View {
                     Spacer()
                     Button(action: save) {
                         Group {
-                            if !reviewingImage && (keyboardVisible || editingText || editingTitle) { Text("Save").font(MosaicFont.label) }
+                            if !reviewingImage { Text("Done").font(MosaicFont.label) }
                             else { Image("Record2ReviewVector1") }
                         }.foregroundStyle(.white).frame(width:76,height:44).background(MosaicTheme.action,in:Capsule())
                     }
-                        .disabled(!note.hasContent || audio.isRecording || importing || requestingAudio || finishing).accessibilityIdentifier("saveNote").accessibilityLabel("Save record")
+                        .disabled(!note.hasContent || audio.isRecording || importing || requestingAudio || finishing).accessibilityIdentifier("saveNote").accessibilityLabel(reviewingImage ? "Confirm and save" : "Done")
                     }
                 }.foregroundStyle(MosaicTheme.ink).padding(.horizontal,20).padding(.top,8).padding(.bottom,24)
                     .frame(maxWidth: editorContentWidth).frame(maxWidth: .infinity)
@@ -202,7 +202,7 @@ struct CaptureView: View {
         }
     }
     private var isTyping: Bool { keyboardVisible || editingText || editingTitle || editingStructure }
-    /// A second, read-only review step keeps the imported image and tag choices together.
+    /// Every record passes through tag selection before it becomes a saved record.
     /// Its top bar remains outside the scrolling content so confirmation is always reachable.
     private var imageReview: some View {
         GeometryReader { viewport in
@@ -211,11 +211,12 @@ struct CaptureView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         VStack(alignment: .leading, spacing: 14) {
                             Text(note.title).font(MosaicFont.title)
-                            if !note.text.isEmpty { Text(note.text).font(MosaicFont.body).lineSpacing(4) }
+                            StructuredNoteContent(note: note)
                         }.padding(.horizontal, 16).padding(.top, 20)
-                        ForEach(note.attachments.filter { [.photo, .screenshot, .drawing, .sample].contains($0.kind) }) { attachment in
+                        ForEach(note.attachments) { attachment in
                             Group {
                                 if attachment.kind == .sample { SampleMaterialView() }
+                                else if [.audio, .file].contains(attachment.kind) { Text(attachment.label).font(MosaicFont.label).padding(12) }
                                 else if let url = store.repository.mediaURL(for: attachment) { AttachmentImage(url: url, label: attachment.label) }
                             }.clipShape(RoundedRectangle(cornerRadius: 16)).padding(.horizontal, 8)
                         }
@@ -306,7 +307,7 @@ struct CaptureView: View {
                     }
                 }
             }
-            if hasImageAttachment {
+            if reviewingImage || hasImageAttachment {
                 Button { newTagName = ""; showNewTag = true } label: {
                     Text("+ New tag").font(MosaicFont.label).padding(.horizontal, 16).frame(minHeight: 44)
                         .background(MosaicTheme.subtle, in: RoundedRectangle(cornerRadius: 18))
@@ -488,13 +489,13 @@ struct CaptureView: View {
         else { finishing = true; draftTask?.cancel(); dismiss() }
     }
     private func beginImageReview() {
-        reviewTagOptions = MosaicNote.normalizedTags(reviewTagOptions + note.tags)
+        reviewTagOptions = MosaicNote.normalizedTags(note.tags + store.archive.recentTags + store.archive.allTags)
         reviewingImage = true
     }
     private func save() {
         guard !finishing, note.hasContent, !audio.isRecording, !importing, !requestingAudio else { return }
         pendingSheet = nil
-        if hasImageAttachment && !reviewingImage {
+        if !reviewingImage {
             pendingImageReview = keyboardVisible
             hideKeyboard(); audio.stopPlayback()
             if !pendingImageReview { beginImageReview() }

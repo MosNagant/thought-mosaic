@@ -24,7 +24,7 @@ try {
   await button('Add record').click();
   await page.getByLabel('Record title', { exact: true }).fill('Interaction test');
   await page.getByLabel('Record text', { exact: true }).fill('First line\nSecond line kept.');
-  await button('Save record').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
+  await page.locator('#save-note').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
   await button('Add record').waitFor();
 
   // Editing preserves both the detail and the underlying filtered list.
@@ -34,7 +34,7 @@ try {
   await button('Edit record').click();
   await heading('Edit record');
   await page.getByLabel('Record title', { exact: true }).fill('Interaction test revised');
-  await button('Save record').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
+  await page.locator('#save-note').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
   await heading('Interaction test revised');
   await shot('01-save-returns-to-detail');
   await button('Edit record').click();
@@ -80,7 +80,7 @@ try {
     assert.equal(rect.width,width);assert.equal(rect.height,height);
   }
   await button('Continue editing Draft one').click();
-  await button('Save record').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
+  await page.locator('#save-note').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
   await button('Drafts').click();
   assert.equal(await button('Continue editing Draft one').count(),0);
   await button('Continue editing Draft two').click();
@@ -120,7 +120,7 @@ try {
   await button('Graduation show poster').click();
   await button('Edit record').click();
   await page.getByLabel('Record title', { exact: true }).fill('Board record revised');
-  await button('Save record').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
+  await page.locator('#save-note').click();await page.locator('.view-editor').waitFor({state:'hidden'});if(await page.locator('.view-review').count())await button('Confirm and save').click();if(await page.locator('#record-saved-done').count())await page.locator('#record-saved-done').click();
   await heading('Board record revised');
   await button('Back').click();
   await button('Add post').waitFor();

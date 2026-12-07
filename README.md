@@ -1,8 +1,8 @@
 # Thought Mosaic · iOS 与浏览器 Demo
 
-[浏览器 Demo](https://mosnagant.github.io/thought-mosaic/) · 当前源码 **1.3.0（6）「记录 2」**。主分支更新后由 GitHub Actions 验证并发布网页，部署结果见 [Actions](https://github.com/MosNagant/thought-mosaic/actions/workflows/web.yml)。Windows、Mac 和手机可使用浏览器版，源码启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步；旧的 chatgpt.site 地址保留旧版，两个网址的数据互不共享。
+[浏览器 Demo](https://mosnagant.github.io/thought-mosaic/) · 当前源码 **1.3.1（7）「记录 2」**。主分支更新后由 GitHub Actions 验证并发布网页，部署结果见 [Actions](https://github.com/MosNagant/thought-mosaic/actions/workflows/web.yml)。Windows、Mac 和手机可使用浏览器版，源码启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步；旧的 chatgpt.site 地址保留旧版，两个网址的数据互不共享。
 
-当前 **1.3.0（6）** 以 Group05「完整」中的原型流程 **01 Record / 记录 2** 为基准：流程起点为保存确认 `747:7446`，首页为像素色块 `823:7515`，所属分区为「高保真优化」`747:6281`。沿用英文文案、Noto Sans SC 字体和原始 Figma 素材；按实际可用屏幕高度调整留白与比例，保留用户标签、记录数量、草稿及返回路径。Figma 原稿未修改。
+当前 **1.3.1（7）** 以 Group05「完整」中的原型流程 **01 Record / 记录 2** 为基准：流程起点为保存确认 `747:7446`，首页为像素色块 `823:7515`，所属分区为「高保真优化」`747:6281`。沿用英文文案、Noto Sans SC 字体和原始 Figma 素材；按实际可用屏幕高度调整留白与比例，保留用户标签、记录数量、草稿及返回路径。Figma 原稿未修改。
 
 依据 [Group05 Figma 原型](https://www.figma.com/design/Pjx45Twyn7aJrEpjT4hqSE/Group05?node-id=35-716) 实现的 SwiftUI 原生 iOS 灵感记录应用。最低 iOS 17，无第三方运行依赖，无后端账号。
 
@@ -10,7 +10,7 @@
 
 ## 下载与手机安装
 
-本工程版本为 **1.3.0（6）**；GitHub 主分支与本地开发版的同步状态以提交记录为准。点击 **Code → Download ZIP** 下载完整源码，或使用 `git clone https://github.com/MosNagant/thought-mosaic.git`。源码 ZIP、浏览器文件和模拟器 App 都不能直接在 iPhone 上点击安装。
+本工程版本为 **1.3.1（7）**；GitHub 主分支与本地开发版的同步状态以提交记录为准。点击 **Code → Download ZIP** 下载完整源码，或使用 `git clone https://github.com/MosNagant/thought-mosaic.git`。源码 ZIP、浏览器文件和模拟器 App 都不能直接在 iPhone 上点击安装。
 
 - **Mac / Windows 浏览器测试**：按 [`web/README.md`](web/README.md) 启动。首次从 GitHub 下载后，运行 `python3 web/scripts/setup_ocr.py` 补齐并校验 OCR 运行文件，再启动本地网页服务。
 - **iPhone 原生测试**：在 Mac 上用 Xcode 打开 `ThoughtMosaic.xcodeproj`，按下面的签名说明设置开发团队、Bundle ID 和 App Group，选择已配对的 iPhone 后运行。仓库不包含个人证书、签名描述文件或手机记录。
@@ -39,7 +39,7 @@ Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub
 - 独立标题、全文样式、清单和表格；照片、相机、手绘、PDF/TXT、文档扫描与本地图片文字识别。
 - 麦克风录音、计时、停止、播放；纯语音也可以保存。
 - 标签搜索、多选、新建和取消修改。
-- 记录保存：纯文字可直接 **Save**；图片记录先进入标签确认页，可补选或新建标签，点顶部勾号完成。**Record saved → Done** 后，新建记录回 Record 首页，已有记录编辑回原详情/列表，Board 内创建回原板。返回仍可选择 **Keep draft / Discard record / Keep editing**。
+- 记录保存：文字、图片及其他记录统一先点 **Done** 进入标签选择页，可补选或新建标签，点顶部勾号完成。**Record saved → Done** 后，新建记录回 Record 首页，已有记录编辑回原详情/列表，Board 内创建回原板。返回仍可选择 **Keep draft / Discard record / Keep editing**。
 - 首页右上角 **Drafts** 常驻入口，显示缩略图、Draft 标记和 **Continue editing**；多份草稿独立保存，重启后恢复，保存或丢弃一条不会清掉其他草稿。
 - 首页左上角打开左侧 **Record overview**：真实总数、Boards、Last 7 days、彩色活动方格、Trends 和可直接打开的最近记录。
 - 查找支持标签汇总、**Untagged**、搜索、日期/最近查看/收藏筛选、瀑布流与列表；纯文字详情直接显示正文。删除有 **Undo**，加入灵感板需要先选板再确认。
@@ -120,6 +120,11 @@ bash scripts/test-ios.sh
 ## 更新日志
 
 历史条目中的 `output/` 和 `artifacts/` 是本机交付包、截图及测试记录，不随 GitHub 源码 ZIP 提供；源代码、应用素材与可重复运行的测试包含在仓库中。
+
+### 2026-12-07 · 1.3.1（7）补齐 Done 后选择标签
+
+- 所有记录统一为「输入内容 → Done → 选择标签 → 确认保存」，纯文字不再跳过标签步骤。
+- 标签面板直接展示已有标签，可多选、新建、返回修改，也可不选标签保存；进入面板时不会提前发布记录。
 
 ### 2026-12-07 · 1.3.0（6）记录 2 原型与屏幕比例
 
