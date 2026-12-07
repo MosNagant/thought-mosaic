@@ -4,6 +4,16 @@ Windows、macOS、iOS 和 Android 均可通过现代浏览器体验。原生 iOS
 
 无需构建的 HTML / CSS / JavaScript，`dist/` 可用于静态托管。源码下载后先运行下方安装脚本，补齐按需加载的本地 OCR 组件及中英文模型；浏览器分发包已包含这些文件。英文界面、Noto Sans SC 字体与本地 Figma 素材对应 Group05「完整」中的正式「高保真」分区（648:4750）。当前版本为 1.2.2：采用深色页头、彩色标签轮廓、毛玻璃悬浮导航和白色圆角内容面板。字体及 OFL 许可位于 `dist/assets/fonts/`。
 
+## GitHub Pages 与手机扫码
+
+同一套 Web 客户端适用于 iPhone、Android、iPad 和桌面现代浏览器，无需安装原生 App。扫码打开 HTTPS 网站后即可记录、编辑、查找和操作灵感板；相机、麦克风的可用性取决于浏览器支持和授权。微信等内置浏览器若限制权限，可使用“在浏览器中打开”。
+
+仓库的 `.github/workflows/web.yml` 会在 `main` 的网页文件更新时先检查并运行测试，再下载并校验固定版本的 OCR 资源，将 `web/dist/` 自动发布至 GitHub Pages。首次需在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**；也可在 Actions 中手动运行 **Browser demo and GitHub Pages**（选择 `main`）。PR 只运行检查，不发布。
+
+本仓库默认站点地址为 `https://mosnagant.github.io/thought-mosaic/`，以 GitHub Actions 实际部署结果为准。桌面宽屏右下角 **Open on phone** 可打开二维码；任意屏幕也可通过设置中的同名按钮，或在网址后加 `?share=1` 打开。二维码在浏览器本地生成，保留项目子路径，链接不含当前页面参数，也不会向第三方二维码服务发送地址。
+
+手机打开的是相同版本的客户端，记录仍保存在各自浏览器，不会自动同步。iPhone Safari 与支持安装的 Android 浏览器可通过“添加到主屏幕”建立入口；当前不保证离线可用。公网 HTTPS 链接不要求手机与电脑在同一 Wi-Fi；localhost 地址不能让手机访问，因此本地预览不显示误导性的二维码。
+
 ## 本地启动
 
 ```sh
@@ -99,3 +109,4 @@ npm test
 ## 2026-12-05 · 1.2.2 UI Kit 更新
 
 同步组员新增 UI Kit 的色板、文字层级、按钮、标签和毛玻璃导航。两张示例实图用于对应的示例记录，在分类预览、网格/列表、详情和灵感板保持一致；用户上传的图片始终优先显示。`tests/uikit-regression.mjs` 覆盖这些页面、图片裁切以及 360/402/768/1280 px 布局。
+
