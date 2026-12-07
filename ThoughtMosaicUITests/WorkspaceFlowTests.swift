@@ -5,6 +5,9 @@ final class WorkspaceFlowTests: XCTestCase {
     private var app:XCUIApplication!
     private func saveAndDismissConfirmation(file: StaticString = #filePath, line: UInt = #line) {
         app.buttons["saveNote"].tap()
+        if app.descendants(matching: .any)["imageTagReview"].firstMatch.waitForExistence(timeout: 1) {
+            app.buttons["saveNote"].tap()
+        }
         let done = app.buttons["saveConfirmationDone"]
         XCTAssertTrue(done.waitForExistence(timeout: 5), "Saving should confirm success before navigation continues", file: file, line: line)
         done.tap()
@@ -16,6 +19,75 @@ final class WorkspaceFlowTests: XCTestCase {
         app.launch()
     }
     private func shot(_ name:String) {let a=XCTAttachment(screenshot:app.screenshot());a.name=name;a.lifetime = .keepAlways;add(a)}
+    func testRecordHomeFitsAboveNavigationWithoutScrolling() {
+        XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout: 5))
+        let navigation = app.buttons["tab-record"]
+        XCTAssertTrue(navigation.exists)
+        for identifier in ["homeOverview", "homeDrafts", "homeSettings", "newNote", "home-tag-Poster", "home-tag-Colors", "home-tag-Shows", "home-tag-Typography", "home-tag-Photography", "home-tag-Sketches", "allHomeTags", "editHomeTags"] {
+            let control = app.buttons[identifier]
+            XCTAssertTrue(control.isHittable, "\(identifier) should be visible without scrolling")
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44, "Keep touch targets usable while fitting the artwork")
+            XCTAssertGreaterThanOrEqual(control.frame.minX, app.frame.minX - 1)
+            XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX + 1)
+            XCTAssertLessThanOrEqual(control.frame.maxY, navigation.frame.minY, "\(identifier) must not be covered by the bottom navigation")
+        }
+        shot("record2-home-no-scroll")
+    }
+    func testImageReviewBackTagsAndSavePreserveRecord() {
+        let originalCount = app.buttons["home-tag-Poster"].label
+        app.buttons["newNote"].press(forDuration: 1)
+        app.buttons["Try the Figma example"].tap()
+        let editor = app.textViews["thoughtText"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let originalText = editor.value as? String
+        app.textFields["noteTitle"].tap()
+        app.textFields["noteTitle"].typeText("Image review regression")
+        app.buttons["saveNote"].tap()
+        let review = app.descendants(matching: .any)["imageTagReview"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(app.buttons["saveNote"].isHittable)
+        XCTAssertFalse(app.buttons["saveConfirmationDone"].exists, "Image Save first reviews the tags without publishing")
+        shot("record2-image-review")
+        let inlineTag = app.buttons["review-tag-Street observation"]
+        XCTAssertTrue(inlineTag.isSelected)
+        inlineTag.tap(); XCTAssertFalse(inlineTag.isSelected)
+        inlineTag.tap(); XCTAssertTrue(inlineTag.isSelected)
+        app.buttons["exitEditor"].tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 4))
+        XCTAssertEqual(editor.value as? String, originalText)
+        XCTAssertEqual(app.textFields["noteTitle"].value as? String, "Image review regression")
+        app.buttons["saveNote"].tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 4))
+        app.buttons["addTags"].tap()
+        app.buttons["tagOption-Poster"].tap()
+        app.buttons["confirmTags"].tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 4))
+        app.buttons["quickCreateTag"].tap()
+        app.alerts.textFields.firstMatch.typeText("Review tag")
+        app.alerts.buttons["Create tag"].tap()
+        XCTAssertTrue(app.buttons["saveNote"].isHittable)
+        shot("record2-image-review-new-tag")
+        app.buttons["saveNote"].tap()
+        XCTAssertTrue(app.buttons["saveConfirmationDone"].waitForExistence(timeout: 5))
+        shot("record2-image-saved")
+        app.buttons["saveConfirmationDone"].tap()
+        XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(app.buttons["home-tag-Poster"].label, originalCount, "The selected home tag count updates after saving")
+        app.buttons["home-tag-Poster"].tap()
+        app.staticTexts["Image review regression"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["editRecord"].waitForExistence(timeout: 5))
+        app.buttons["editRecord"].tap()
+        app.buttons["addTags"].tap()
+        XCTAssertTrue(app.buttons["tagOption-Review tag"].isSelected)
+        XCTAssertTrue(app.buttons["tagOption-Poster"].isSelected)
+    }
+    func testAccessibilityHomeKeepsEveryTagReachable() {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        testHomeTagsStayReachableAtDeviceSize()
+    }
     func testHomeTagsStayReachableAtDeviceSize() {
         XCTAssertTrue(app.buttons["newNote"].waitForExistence(timeout: 5))
         shot("device-home-initial")

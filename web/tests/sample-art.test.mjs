@@ -17,6 +17,8 @@ test('UI Kit artwork is limited to explicit demo records and never replaces real
   const groups=tagGroupsMarkup([legacy,withPhoto],['Poster'],()=>'blob:user-photo');
   assert.match(groups,/blob:user-photo/);
   assert.doesNotMatch(groups,/graduation-poster/);
-  assert.match(tagGroupsMarkup([legacy],['Poster']),/graduation-poster/);
+  assert.match(tagGroupsMarkup([legacy],['Poster']),/reference-collage collage-poster/);
+  assert.doesNotMatch(groups,/reference-collage/);
+  assert.doesNotMatch(tagGroupsMarkup([base],['Poster']),/reference-collage/);
   assert.equal(sampleImage({...legacy,titleText:'Unrelated sample'}),'');
 });

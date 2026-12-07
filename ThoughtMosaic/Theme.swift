@@ -126,7 +126,7 @@ struct WireframeNavigation: View {
                     Button { selection=tab.0 } label: {
                         HStack(spacing:8) {
                             Image(tab.2).renderingMode(.template).resizable().scaledToFit().frame(width:23,height:23).accessibilityHidden(true)
-                            if selection == tab.0 { Text(tab.1).font(MosaicFont.label).lineLimit(1).minimumScaleFactor(0.75) }
+                            if selection == tab.0 { Text(tab.1).font(MosaicFont.label).dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.75) }
                         }.frame(width:selection == tab.0 ? selectedWidth : (width-28-selectedWidth)/3,height:60)
                             .contentShape(Rectangle()).foregroundStyle(selection == tab.0 ? .white : MosaicTheme.navigationInactive)
                             .background {
@@ -221,22 +221,16 @@ struct TagFlow: Layout {
     }
 }
 
-/// The source Figma uses three gray rounded frames, not an image asset.
+/// The Figma example is used only for the explicit sample record, never for user imports.
 struct SampleMaterialView: View {
     var body: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 18).fill(Color(white: 212 / 255))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(MosaicTheme.muted))
-                .frame(maxWidth: 68, minHeight: 96, maxHeight: 96)
-            RoundedRectangle(cornerRadius: 10).fill(Color(white: 225 / 255))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(MosaicTheme.line))
-                .frame(maxWidth: 150, minHeight: 78, maxHeight: 78)
-            RoundedRectangle(cornerRadius: 18).fill(Color(white: 204 / 255))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(MosaicTheme.muted))
-                .frame(maxWidth: 68, minHeight: 96, maxHeight: 96)
-        }
-        .frame(maxWidth: .infinity, minHeight: 130)
-        .accessibilityLabel("Wireframe image placeholder")
+        GeometryReader { proxy in
+            Image("Record2ReviewExample").resizable()
+                .frame(width: proxy.size.width * 435 / 346, height: proxy.size.width * 582 / 346)
+                .offset(x: -proxy.size.width * 58 / 346, y: -proxy.size.width * 196 / 346)
+        }.aspectRatio(346 / 169, contentMode: .fit).clipped().contentShape(Rectangle())
+            .allowsHitTesting(false).accessibilityElement(children: .ignore)
+            .accessibilityLabel("Example material: hand gesture references")
     }
 }
 

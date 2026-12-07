@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct BoardsView: View {
     @EnvironmentObject private var store: MosaicStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var searching = false
     @State private var creating = false
@@ -13,56 +14,79 @@ struct BoardsView: View {
             let wide = geometry.size.width >= 600
             let contentWidth = min(geometry.size.width, wide ? 900 : 440)
             let columns = wide ? min(4, max(2, Int((contentWidth - 24) / 191))) : 2
+            let compact = !wide && geometry.size.height < 700 && !typeSize.isAccessibilitySize
+            let widthHeight = max(1, (contentWidth - 40 - CGFloat(columns - 1) * 12) / CGFloat(columns) / 175 * 146.203)
+            let fittedHeight = max(80, (geometry.size.height - 94 - 18 - 44 - 24 - 20 - 88 - 8) / 3)
+            let folderHeight = min(146.203, widthHeight, compact ? fittedHeight : 146.203)
         ScrollView {
-            VStack(spacing: 38) {
+            VStack(spacing: compact ? 24 : 38) {
                 HStack {
                     Text("My inspiration boards").font(MosaicFont.page)
                     Spacer()
-                    Button { searching.toggle(); if !searching { query = "" } } label: { Image("BoardsIconSearch1").frame(width: 44,height: 44) }.accessibilityLabel(searching ? "Close board search" : "Search boards")
-                    if let openProfile { Button(action: openProfile) { Image("ProfileIconUser2").frame(width: 38,height: 38).background(MosaicTheme.material,in: Circle()) }.accessibilityLabel("Profile") }
+                    Button { searching.toggle(); if !searching { query = "" } } label: { Image("Record2BoardsSearch").frame(width: 44,height: 44) }.accessibilityLabel(searching ? "Close board search" : "Search boards")
+                    if let openProfile { Button(action: openProfile) { Image("Record2BoardsProfile").frame(width: 38,height: 38).background(MosaicTheme.material,in: Circle()).frame(width:44,height:44) }.accessibilityLabel("Profile") }
                 }
                 if searching { TextField("Search boards", text: $query).padding(14).background(MosaicTheme.material,in: Capsule()).accessibilityIdentifier("boardSearch") }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: wide ? 16 : nil), count: columns), alignment: .center, spacing: 16) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns), alignment: .center, spacing: 10) {
                     ForEach(store.archive.visibleBoards.filter { query.isEmpty || ($0.title + $0.detail).localizedCaseInsensitiveContains(query) }) { board in
                         NavigationLink { BoardCanvasView(boardID: board.id, capture: capture) } label: {
                             VStack(spacing: 4) {
-                                HiFiBoardFolder(board: board).frame(height: 146)
-                                Text(board.title).font(MosaicFont.label).multilineTextAlignment(.center).lineLimit(2).frame(height: 44,alignment: .top)
+                                HiFiBoardFolder(board: board).frame(height: folderHeight)
+                                Text(board.title).font(MosaicFont.label).multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                             }
                         }.buttonStyle(.plain)
                     }
                     Button { creating = true } label: {
-                        VStack(spacing: 22) { Image("BoardsIconPlus"); Text("New board").font(MosaicFont.label) }
-                            .frame(maxWidth: .infinity).frame(height: 146)
+                        VStack(spacing: compact ? 12 : 22) { Image("Record2BoardsPlus"); Text("New board").font(MosaicFont.label) }
+                            .frame(maxWidth: .infinity).frame(height: folderHeight)
                             .background(RoundedRectangle(cornerRadius: 24).strokeBorder(Color(white: 0.6),style: StrokeStyle(lineWidth: 1,dash: [5,4])))
-                            .padding(.bottom, 48)
                     }.buttonStyle(.plain).accessibilityIdentifier("createBoard")
                 }
-            }.padding(.horizontal,20).padding(.top,18).padding(.bottom,20).frame(maxWidth:contentWidth).frame(maxWidth:.infinity)
-        }.contentMargins(.bottom,110,for:.scrollContent).scrollDismissesKeyboard(.interactively).toolbar(.hidden,for:.navigationBar).background(MosaicTheme.canvas)
+            }.padding(.horizontal,20).padding(.top,18).padding(.bottom,8).frame(maxWidth:contentWidth).frame(maxWidth:.infinity)
+        }.contentMargins(.bottom,94,for:.scrollContent).scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).toolbar(.hidden,for:.navigationBar).background(MosaicTheme.canvas)
         }
             .sheet(isPresented:$creating) { BoardForm(board:MosaicBoard(title:"")) { board, notes in store.update { archive in for note in notes { try archive.save(note) }; archive.saveBoard(board) } } }
     }
 }
 private struct HiFiBoardFolder: View {
+    @EnvironmentObject private var store: MosaicStore
     let board: MosaicBoard
-    private var style: Int {
+    private var sampleStyle: Int? {
         ["Figure pose reference", "Visual style exploration", "Future project ideas", "Everyday inspiration", "Audiovisual Performance"].firstIndex(of: board.title)
+    }
+    private var style: Int {
+        sampleStyle
             ?? board.id.uuidString.utf8.reduce(0) { ($0 + Int($1)) % 5 }
+    }
+    private var media: [URL] {
+        board.cards.compactMap { card in
+            store.archive.notes.first(where: { $0.id == card.noteID })?.attachments.first(where: { [.photo,.screenshot,.drawing].contains($0.kind) })
+        }.compactMap { store.repository.mediaURL(for:$0) }
     }
     private var color: Color { [MosaicTheme.purple, MosaicTheme.blue, MosaicTheme.yellow, MosaicTheme.mint, MosaicTheme.coral][style] }
     var body: some View {
         GeometryReader { geometry in
-            let scale = min(geometry.size.width / 175, geometry.size.height / 146)
+            let scale = min(geometry.size.width / 175, geometry.size.height / 146.203)
             let first = [0,3,5,7,9][style]
             ZStack(alignment: .topLeading) {
-                Image("HiFiBoardFolder\(first)").resizable().frame(width: 93.992, height: 54.295).offset(x: 19.79, y: 1.87)
-                Image("HiFiBoardFolder\(first+1)").resizable().frame(width: 107.24, height: 60.061).offset(x: 49.88, y: 20.48)
-                Image("HiFiBoardFolder2").resizable().frame(width: 183, height: 117.652).offset(x: -4, y: 35)
+                if media.isEmpty && sampleStyle != nil {
+                    Image("HiFiBoardFolder\(first)").resizable().frame(width: 93.992, height: 54.295).offset(x: 19.79, y: 1.87)
+                    Image("HiFiBoardFolder\(first+1)").resizable().frame(width: 107.24, height: 60.061).offset(x: 49.88, y: 20.48)
+                } else {
+                    folderPhoto(at:0).frame(width:90,height:58).clipShape(RoundedRectangle(cornerRadius:12)).rotationEffect(.degrees(-9)).offset(x:22,y:3)
+                    folderPhoto(at:1).frame(width:104,height:60).clipShape(RoundedRectangle(cornerRadius:12)).rotationEffect(.degrees(7)).offset(x:52,y:20)
+                }
+                // Figma's PNG export retains the frosted fill that Asset Catalog
+                // drops from this filtered SVG, including its clipped shadow.
+                Image("Record2BoardFront").resizable().frame(width:175,height:344.0/3).offset(y:31.55)
                 Image("HiFiBoardArrow").frame(width: 32, height: 32).background(color, in: Circle()).offset(x: 134, y: 106)
-            }.frame(width: 175, height: 146, alignment: .topLeading).scaleEffect(scale, anchor: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        }.accessibilityHidden(true)
+            }.frame(width:175,height:146.203,alignment:.topLeading).clipped().scaleEffect(scale,anchor:.topLeading)
+                .offset(x:(geometry.size.width-175*scale)/2)
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+    @ViewBuilder private func folderPhoto(at index:Int)->some View {
+        if !media.isEmpty { AttachmentImage(url:media[index % media.count],label:"Board record") }
+        else { RoundedRectangle(cornerRadius:12).fill(MosaicTheme.subtle) }
     }
 }
 struct BoardForm: View {
@@ -82,22 +106,29 @@ struct BoardForm: View {
     private var changed: Bool { (original.map { $0 != board } ?? false) || !pendingNotes.isEmpty }
     var body: some View {
         NavigationStack {
+            GeometryReader { viewport in
+            let topInset:CGFloat = viewport.size.height < 650 ? 24 : 54
+            // The Figma composition bleeds beyond the viewport. Reserve only
+            // the available area; keep the material controls at their full size.
+            let decorationHeight = max(240, min(560, viewport.size.height - topInset - 130))
             ScrollView {
                 VStack(alignment:.leading,spacing:16) {
                     TextField("Add a title…",text:$board.title,axis:.vertical).font(MosaicFont.text(38,"Bold",relativeTo:.largeTitle)).lineLimit(1...3).accessibilityIdentifier("boardTitle").accessibilityLabel("Board name")
-                    TextField("Add a description…",text:$board.detail,axis:.vertical).font(MosaicFont.body).lineLimit(2...6).accessibilityLabel("Description")
+                    TextField("Add a description…",text:$board.detail,axis:.vertical).font(MosaicFont.body).lineLimit(1...6).accessibilityLabel("Description")
                     if !board.cards.isEmpty { Text("\(board.cards.count) \(board.cards.count == 1 ? "item" : "items") selected").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).accessibilityIdentifier("pendingBoardItems") }
                     GeometryReader { geometry in
-                        HiFiNewBoardArtwork().offset(x:-100.8,y:-16)
+                        let artworkScale = min(1, decorationHeight / 560, (geometry.size.width + 80) / 402)
+                        HiFiNewBoardArtwork().scaleEffect(artworkScale,anchor:.topLeading)
+                            .offset(x:-40 - 60.8 * artworkScale,y:-16 * artworkScale)
                         VStack(alignment:.trailing,spacing:12) {
-                            material("Add post",icon:"HiFiBoardAddPost") { panel = .records }
+                            material("Add post",icon:"Record2BoardAddPost") { panel = .records }
                             material("Upload file",icon:"HiFiBoardUploadFile") { importing = true }
                             material("Add link",icon:"HiFiBoardAddLink") { addingLink = true }
-                            material("Add voice",icon:"HiFiBoardVoice") { panel = .voice }
+                            material("Add voice",icon:"Record2BoardVoice") { panel = .voice }
                         }.frame(maxWidth:.infinity,alignment:.trailing).padding(.top,26)
-                    }.frame(height:560)
-                }.padding(.horizontal,40).padding(.top,54).frame(maxWidth:440).frame(maxWidth:.infinity)
-            }.scrollDismissesKeyboard(.interactively).background(MosaicTheme.canvas)
+                    }.frame(height:decorationHeight)
+                }.padding(.horizontal,40).padding(.top,topInset).frame(maxWidth:440).frame(maxWidth:.infinity)
+            }.scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).background(MosaicTheme.canvas)
                 .accessibilityIdentifier("boardFormScroll")
                 .navigationTitle("Name your board").navigationBarTitleDisplayMode(.inline).toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if changed { discarding = true } else { dismiss() } } }
@@ -133,6 +164,7 @@ struct BoardForm: View {
                         var note=MosaicNote(attachments:[attachment]);note.titleText=url.deletingPathExtension().lastPathComponent;_ = stage(note)
                     } catch {store.message=error.localizedDescription}
                 }
+            }
         }
         .presentationDetents([.large]).presentationDragIndicator(.hidden).presentationBackground(MosaicTheme.canvas)
     }
@@ -157,7 +189,7 @@ private struct HiFiNewBoardArtwork: View {
             Image("HiFiBoardNewLowerPaper").resizable().frame(width: 182, height: 251)
                 .offset(x: 351, y: 371)
             // The SVG includes the original shadow beyond the 218 × 158 photo frame.
-            Image("HiFiBoardNewPhoto").resizable().frame(width: 256, height: 196)
+            Image("Record2BoardNewPhoto").resizable().frame(width: 256, height: 196)
                 .offset(x: -18, y: -9)
                 .frame(width: 218, height: 158, alignment: .topLeading)
                 .rotationEffect(.degrees(9.5)).offset(x: 106.464, y: 352.907)

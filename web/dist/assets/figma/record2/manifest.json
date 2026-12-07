@@ -1,0 +1,270 @@
+{
+  "figmaFile": "Pjx45Twyn7aJrEpjT4hqSE",
+  "prototype": "01 Record / 记录 2",
+  "assets": [
+    {
+      "file": "823-7515-imgIconEdit.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/db947c96-fcae-49e4-beee-5c8567080d01.svg",
+      "sha256": "bc9396352a2b9b28930bdeb9bd037e9318fd28a6a427c394e69082c44af04302"
+    },
+    {
+      "file": "823-7515-imgIconSearch.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/9e7a79f2-5543-4520-82d0-49c4940e38ce.svg",
+      "sha256": "b9ecd54867a3bcfd428a67868d41a52d2c285088d7259d832dd0aeb3df54263f"
+    },
+    {
+      "file": "823-7515-imgIconBoard.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/ac037423-3621-47ee-9b68-27b1e6ccd284.svg",
+      "sha256": "18075f0d66db22743a6d55eedbd10ecd7b936efc29cf5c65bba5a9efa716821d"
+    },
+    {
+      "file": "823-7515-imgIconUser.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/61ff1c5a-8606-4a18-b32b-9dacd771ce7d.svg",
+      "sha256": "f724e1355628d88bc2d8bbe8d99b3e251f311110dcdc70d5aeaffa2f3bbc8d4c"
+    },
+    {
+      "file": "823-7515-imgEllipse1.png",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/47ba5503-0ff0-44d0-8749-1ec8bb2cdb61.png",
+      "sha256": "d720379a68e7ff136a6eaa83efb776c9928d15eba7c782016bd38af6a8f9e01d"
+    },
+    {
+      "file": "823-7515-imgFrame.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/9d9fc374-5489-4694-8676-265ce23c0b0a.svg",
+      "sha256": "e566417415a45781ac727f5260a5c79955145e6eb8b89f5a04f377dbf1504d5b"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceNote8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/24871984-34b1-417c-997d-74b49194faaa.svg",
+      "sha256": "0e38a027efc5d6635ae3df46399abeda69c74947c093281a97aee1a5eafdc715"
+    },
+    {
+      "file": "823-7515-img.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/3429e165-985c-4c45-86f8-a821fc106d22.svg",
+      "sha256": "a0d084879ce49ea222a099cd5168ae7342394f6d2a18a565d39f09c95d38571e"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceNote8PxGrid1.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/0a9d4ed4-ecc1-48f4-8c8f-5ba7d8e90839.svg",
+      "sha256": "a12d7de31f8cc35ca0b226a74597016c8e0c05e03f1d41c16ef850035a45d8bc"
+    },
+    {
+      "file": "823-7515-imgAddRecordPixelMosaic.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/e7500f94-3e0a-47ec-a7ea-2093eb379be8.svg",
+      "sha256": "30137db6a09ddc162f581a30831aba76b08b8145571654504a1d90e28cd2b0d0"
+    },
+    {
+      "file": "823-7515-imgIconPlus.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/0a225115-d94f-44bb-9e80-5c7d85dbd794.svg",
+      "sha256": "13c72bec13083a557882704bdc30475eaa12b381f1671c7d531461e2e378386b"
+    },
+    {
+      "file": "823-7515-imgCategoryIdeas.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/0ba0dd16-2a1f-4c52-b8cf-e28df2ec8bb0.svg",
+      "sha256": "72b6cff4fb9a888398d08f04751a6a6027c1903e1d2fe419355a6daef2629aab"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceIdeas8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/2e70dc73-a921-4a35-85e1-5504dfafe7ac.svg",
+      "sha256": "681f62a28b34e56e2cebc8c2e234dbcc0bdffff26443227e4b562a0edb85176c"
+    },
+    {
+      "file": "823-7515-imgCategoryTravel.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/be891f10-a888-4cba-a954-1970b9a13823.svg",
+      "sha256": "4ec28a1cb5deb8bb2e4d26d4dc6132c82fc973111bf5b6197acad105c7e2f52e"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceVasual8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/cf65155b-02de-420b-897a-e6872c651861.svg",
+      "sha256": "b26643b6ce4d85276ba8378a9ba60a635f7b33164682faeb03e5217591997e00"
+    },
+    {
+      "file": "823-7515-imgPixelSurfacePainting8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/90e23620-dbdf-40da-b2f9-a91de6b7667e.svg",
+      "sha256": "94ec639b05c483f90ba4a1c4e56c9059ca2f6208749282ed4f05c5e6d66b8e39"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceVasual8PxGrid1.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/f930b7bb-8ff6-4a81-8711-c9f40882f6b2.svg",
+      "sha256": "b26643b6ce4d85276ba8378a9ba60a635f7b33164682faeb03e5217591997e00"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceVasual8PxGrid2.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/a444f6fa-f716-40c9-9dff-99c8ce0cf624.svg",
+      "sha256": "03e27a0158b67f7bd07573720e08d3b3d42e9dd4160132a3abb02b4f001e6ac5"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceReading8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/977b0778-2963-4e4c-be18-14db2e1515fb.svg",
+      "sha256": "4b3e9a1b284ad1b3d0efbe0048e944f9fa3a194a68dab7a50c6e1fc32025cbcc"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceReading8PxGrid1.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/6c6a41ed-f1b9-4b5c-80f6-f6e3a32a2e6b.svg",
+      "sha256": "2783297d1b5f3741c178975d9c9f440aef774ffc0b27550ffc0e6ac0109346c9"
+    },
+    {
+      "file": "823-7515-imgPixelSurfaceFeelings8PxGrid.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/7397d1b4-d401-4133-acf2-d96c5c6f2b96.svg",
+      "sha256": "50818f44a345b3d69d7fae5d857ed06ebfdf48f0202dac9a9614131cc619a32c"
+    },
+    {
+      "file": "823-7515-imgPixelSurfacePainting8PxGrid1.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/b3ab22bf-4261-447f-ab56-f85b2c1d5882.svg",
+      "sha256": "c15dd60f0a7d9aec28afa2eca86e6df21b1498a2c27214d132e309291c557010"
+    },
+    {
+      "file": "823-7515-imgPixelSurfacePainting8PxGrid2.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/15e4e563-4dc9-4313-b6d9-924fc7e62a53.svg",
+      "sha256": "35c28c464aee7f3b6eaeeb5a93abc86b601700950b47bf3371199933925fbab5"
+    },
+    {
+      "file": "823-7515-imgIconSettings.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/4d2be683-b312-4283-8611-5e3a891dc472.svg",
+      "sha256": "d99728713f9a094a042070f8e29e9b8a9d476258f3906f7a3d4a7838cb9386ba"
+    },
+    {
+      "file": "823-7515-imgIconDrafts.svg",
+      "figmaNode": "823:7515",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/1a435fe3-e128-4c97-94ae-73daaf8ff72f.svg",
+      "sha256": "ecd7573c5321bff4d47d525396a29b7bda96a4bf4cd3d59630a0bd6721734921"
+    },
+    {
+      "file": "747-8068-imgIconCoin.svg",
+      "figmaNode": "747:8068",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/25ed1b0b-9897-40f2-8973-b9d2603a93cb.svg",
+      "sha256": "c122dac71ee3946e767230e06c8523635a24bd6738dc2c82ac8f83d2f66a717b"
+    },
+    {
+      "file": "747-8068-imgAvatarPlaceholder.svg",
+      "figmaNode": "747:8068",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/651c39c9-005a-4b57-a325-8ae80350f1cf.svg",
+      "sha256": "bd74b7f4268d0f6e6116933e6ca43e148c7f037e8de6557f14634afc4b26d6b4"
+    },
+    {
+      "file": "885-12841-imgBackingNote.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/acac4987-3ecc-4bf6-ba4d-525f7f6c47b4.svg",
+      "sha256": "1ca0e4da64f32bfd0701ebc4bd892a51c238be27f69be2c175cd05361d047b16"
+    },
+    {
+      "file": "885-12841-imgMainFoldedNote.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/c923bc77-9251-42aa-9108-c714bfedf009.svg",
+      "sha256": "dd41ba835aacd0080a3578f17fcc75b032b3bd8993ee674ee50a78f9e5d4539f"
+    },
+    {
+      "file": "885-12841-imgFoldedCorner.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/b5eacb59-5cbd-4552-acbe-a3498f6f72a5.svg",
+      "sha256": "7b0f7a96309395efd40f0e0162193f0ee5b1c764401111da87fad5d276828f80"
+    },
+    {
+      "file": "885-12841-imgCroppedLowerRightPaper.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/7f45b6ab-b184-4e02-85d8-e03004d10c06.svg",
+      "sha256": "d5e5437dc0155d923465f41f9aff6f6a44631e5675137bf904dd46cb007853d9"
+    },
+    {
+      "file": "885-12841-imgForegroundPhotoCard.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/78bb6e0e-a64c-4e49-94a7-8bf73df47795.svg",
+      "sha256": "5355889c3f049aaea6d9f6da1dbee596987fed6f939459fda4d0cbbee711aae9"
+    },
+    {
+      "file": "885-12841-imgIconBack.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/c921edf8-0c5a-4497-8276-d3d1a4f83dd8.svg",
+      "sha256": "978ca42773a2f39b0f53a7a5cb43feb6363de4184640fd53163681a2d4aa1aa9"
+    },
+    {
+      "file": "885-12841-imgIconAddPost.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/d8ce2a1f-ac53-4a90-a37b-5ae5ef5d6077.svg",
+      "sha256": "526d1bd702fffb68a5e68a8c2997ca9d6c17cefba85ba40c925e2c591a0c15da"
+    },
+    {
+      "file": "885-12841-imgIconUploadFile.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/33d8d865-61ce-4f7a-a796-6c1dec42cc55.svg",
+      "sha256": "bf574a9cb3c1a10ce173b9866acfa6cfdffbee24c9482b1393f46e3906d962eb"
+    },
+    {
+      "file": "885-12841-imgIconAddLink.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/56603bd4-a7c5-49ed-9c82-7384e7d35417.svg",
+      "sha256": "f5d35a6263e084036c3c3e04a19a3bb59b781c465d5fd51ebc704dbab4fe9c1c"
+    },
+    {
+      "file": "885-12841-imgIconAddVoice.svg",
+      "figmaNode": "885:12841",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/717dbedf-c27e-4748-82a5-ac17effe87c1.svg",
+      "sha256": "c206414b2dd7ae36e0750c4fc88509f35da1874e029fc586c09d720d42b659a1"
+    },
+    {
+      "file": "885-12791-imgVector2.svg",
+      "figmaNode": "885:12791",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/01868eaf-6d67-40f0-b84d-1bdb992bdf9f.svg",
+      "sha256": "c362590c8a5ac396f8c5568f9662fea58f9165df777dd36e7fc36aba91193f6b"
+    },
+    {
+      "file": "747-10598-imgD9293C1Fdf79C02Bb88Bc4A850E563Bd1.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/021c9262-1c0b-43a5-9438-4fb82a87d1e7.png",
+      "sha256": "0dade71a9a5bb991d0f8d6ba9cb66eeda0509c910838df3ad36232c0dc3abb44"
+    },
+    {
+      "file": "747-10598-img16Da776Ad2582Dfdf2Decd048D7109281.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/99a83571-e5bc-4f57-8cc7-f27ccf268181.png",
+      "sha256": "daff429d0dd819dd7180b361eaf59fcf784c185916bdd8dd4296f6593e802682"
+    },
+    {
+      "file": "747-10598-img21C4F1631A441A84E7Cf77Dcf3F4068B1.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/d6def05f-f11d-4a9e-895e-7e84e61a570a.png",
+      "sha256": "757ab2c7ba42dda88c202f676c81f733df04766778b8b28be1bade1850b765ed"
+    },
+    {
+      "file": "747-10598-img6427119E422D3D18Dd03C3450Ab832721.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/1857a4cc-c160-4959-a763-4cc9e6d6ccd2.png",
+      "sha256": "18f9e97343414ef23229021fb1b2d20146b31c679d03d7e58bf0d05fad884722"
+    },
+    {
+      "file": "747-10598-imgB25913Fb836536F9C01111A3Ebcc46391.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/b9ea9104-fb17-46e2-81af-36f84bcf50b5.png",
+      "sha256": "a52933f15df11458ab499337f42da2027577c99ee2e75f5abf8868d4871e2131"
+    },
+    {
+      "file": "747-10598-img8Ce9Bf26034A425F0388194066A1B6A21.png",
+      "figmaNode": "747:10598",
+      "sourceAsset": "https://www.figma.com/api/mcp/asset/ef05bdd4-869a-4aa2-a1ac-56b765810c45.png",
+      "sha256": "dcb0c343050663d5cdfcd17f90d9112849d409208faf4a6f628da5e36cea9797"
+    }
+  ]
+}

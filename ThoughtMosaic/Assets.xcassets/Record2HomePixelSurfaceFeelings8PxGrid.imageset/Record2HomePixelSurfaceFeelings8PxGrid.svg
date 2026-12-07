@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="159.563" height="104" viewBox="0 0 159.563 104" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Pixel surface / Feelings &#194;&#183; 8px grid">
+<use xlink:href="#stroke0_0_196" fill="#FE6867"/>
+<mask id="stroke1_0_196" fill="white">
+<use xlink:href="#stroke0_0_196"/>
+</mask>
+<path d="M72 8H112V16H144V24H144.139V51.1787H152.139V51.1641H159.563V88H144V96H104V104H64V96H16V88H0V48H8V40H0V32H8V16H0V8H40V0H72V8ZM159.563 43.1641H152.139V24H159.563V43.1641Z" stroke-width="1.6" stroke="#FE6867" mask="url(#stroke1_0_196)"/>
+</g>
+<defs>
+<path id="stroke0_0_196" d="M72 8H112V16H144V24H144.139V51.1787H152.139V51.1641H159.563V88H144V96H104V104H64V96H16V88H0V48H8V40H0V32H8V16H0V8H40V0H72V8ZM159.563 43.1641H152.139V24H159.563V43.1641Z"/>
+</defs>
+</svg>

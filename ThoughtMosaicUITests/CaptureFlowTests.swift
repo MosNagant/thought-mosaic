@@ -5,6 +5,9 @@ final class CaptureFlowTests: XCTestCase {
     private var editor: XCUIElement { app.textViews["thoughtText"] }
     private func saveAndDismissConfirmation(file: StaticString = #filePath, line: UInt = #line) {
         app.buttons["saveNote"].tap()
+        if app.descendants(matching: .any)["imageTagReview"].firstMatch.waitForExistence(timeout: 1) {
+            app.buttons["saveNote"].tap()
+        }
         let done = app.buttons["saveConfirmationDone"]
         XCTAssertTrue(done.waitForExistence(timeout: 5), "Saving should confirm success before navigation continues", file: file, line: line)
         done.tap()

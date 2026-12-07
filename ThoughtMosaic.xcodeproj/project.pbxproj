@@ -326,8 +326,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 				GENERATE_INFOPLIST_FILE = "NO";
@@ -350,8 +350,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 				GENERATE_INFOPLIST_FILE = "NO";
@@ -431,8 +431,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicWidget/Info.plist";
@@ -455,8 +455,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicWidget/Info.plist";
@@ -582,8 +582,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicShare/Info.plist";
@@ -607,8 +607,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicShare/Info.plist";
@@ -705,8 +705,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				GENERATE_INFOPLIST_FILE = "YES";
 				TEST_TARGET_NAME = "ThoughtMosaic";
@@ -727,8 +727,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "1.2.2";
+				CURRENT_PROJECT_VERSION = "6";
+				MARKETING_VERSION = "1.3.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				GENERATE_INFOPLIST_FILE = "YES";
 				TEST_TARGET_NAME = "ThoughtMosaic";

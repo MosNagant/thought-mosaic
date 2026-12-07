@@ -12,10 +12,10 @@ try{
  await shot('01-home');
  const nav=await page.locator('.workspace-tabs').evaluate(e=>({background:getComputedStyle(e).backgroundColor,blur:getComputedStyle(e).backdropFilter,radius:getComputedStyle(e).borderRadius}));
  assert.equal(nav.background,'rgba(255, 255, 255, 0.32)');assert.equal(nav.blur,'blur(9px)');assert.equal(nav.radius,'38px');assert.equal(await page.locator('.workspace-tabs button:not([aria-current]) .nav-icon').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(97, 98, 112)');
- const shape=await page.locator('.category-color-shape').first().evaluate(e=>({mask:getComputedStyle(e).maskImage,color:getComputedStyle(e).backgroundColor}));
- assert.match(shape.mask,/imgCategoryDailyNotes/);assert.equal(shape.color,'rgb(211, 189, 251)');
+ const shape=await page.locator('.pixel-category .category-shape').first().evaluate(e=>({source:e.getAttribute('src'),width:e.naturalWidth,height:e.naturalHeight}));
+ assert.match(shape.source,/823-7515-imgPixelSurfaceNote8PxGrid/);assert.deepEqual([shape.width,shape.height],[128,104]);
  await tab('Find').click();await page.locator('.groups-heading').waitFor();assert.equal(await page.locator('.find-search-row .search-box').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(243, 243, 245)');await shot('02-find-groups');
- assert.ok(await page.locator('.tag-preview .sample-graduation img').count()>0);
+ assert.ok(await page.locator('.tag-preview .collage-poster img').count()>0);
  await page.locator('[data-action="filter-tag"][data-tag="Poster"]').first().click();
  await page.locator('.record-columns .sample-graduation img').waitFor();assert.equal(await page.locator('.workspace-tabs button:not([aria-current]) .nav-icon').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(97, 98, 112)');await shot('03-find-grid');
  const grid=await page.locator('.record-columns .sample-graduation img').evaluate(e=>({width:e.naturalWidth,height:e.naturalHeight,parent:e.parentElement.getBoundingClientRect().height,render:e.getBoundingClientRect().height,top:getComputedStyle(e).top}));
@@ -28,5 +28,5 @@ try{
  await button('Back').click();await tab('Record').click();await button('Add record').click();await page.locator('#save-note').waitFor();assert.equal(await page.locator('#save-note').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(128, 128, 128)');await button('Tags').click();await shot('08-tags');await button('Close').click();await button('Back').click();
  for(const width of [360,402,768,1280]){await page.setViewportSize({width,height:874});await tab('Boards').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(`09-boards-${width}`);await tab('Record').click();}
  assert.deepEqual(errors,[]);await writeFile(`${output}/verification.json`,JSON.stringify({nav,shape,grid,detail,errors},null,2));
- console.log('PASS: frosted navigation, exact palette mask, demo-only images in groups/cards/detail/board, source crop, full detail image, tags and 360/402/768/1280 layouts');
+ console.log('PASS: frosted navigation, exact pixel surfaces, demo-only images in groups/cards/detail/board, source crop, full detail image, tags and 360/402/768/1280 layouts');
 }catch(e){await page.screenshot({path:`${output}/failure.png`});throw e;}finally{await context.close();await browser.close();}

@@ -1,8 +1,8 @@
 # Thought Mosaic · iOS 与浏览器 Demo
 
-[已发布的浏览器 Demo](https://thought-mosaic-demo.fastlime130.chatgpt.site) · **该线上链接仍为之前的版本；本轮 1.2.2 高保真稿使用本地工程或打包版测试，尚未发布。** Windows、Mac 和手机均可使用浏览器版。源代码与本地启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步。
+[浏览器 Demo](https://mosnagant.github.io/thought-mosaic/) · 当前源码 **1.3.0（6）「记录 2」**。主分支更新后由 GitHub Actions 验证并发布网页，部署结果见 [Actions](https://github.com/MosNagant/thought-mosaic/actions/workflows/web.yml)。Windows、Mac 和手机可使用浏览器版，源码启动说明见 [`web/README.md`](web/README.md)。记录保存在访问者自己的浏览器中，不与 iOS 数据或其他测试者同步；旧的 chatgpt.site 地址保留旧版，两个网址的数据互不共享。
 
-当前 **1.2.2（5）** 以用户指定的 **完整 → 高保真** 分区 `648:4750` 为准：首页 `646:4751`、左侧 Overview `646:4875`、编辑器 `679:5362 / 679:5419`、标签 `686:8350 / 686:8436`、Find `646:4816 / 662:5100 / 662:5194`、Boards `646:5044 / 766:6818`、Profile `725:6032–6401`。保留英文文案、深色头部、彩色分类轮廓、Figma 导出图形和 Noto Sans SC 字体；不采用“高保真优化”或“像素色块”候选稿，没有修改 Figma 原稿。本轮经用户确认，同时采用新增的 App UI Kit `963:8390` 的色板、字体层级、控件和两张示例图。
+当前 **1.3.0（6）** 以 Group05「完整」中的原型流程 **01 Record / 记录 2** 为基准：流程起点为保存确认 `747:7446`，首页为像素色块 `823:7515`，所属分区为「高保真优化」`747:6281`。沿用英文文案、Noto Sans SC 字体和原始 Figma 素材；按实际可用屏幕高度调整留白与比例，保留用户标签、记录数量、草稿及返回路径。Figma 原稿未修改。
 
 依据 [Group05 Figma 原型](https://www.figma.com/design/Pjx45Twyn7aJrEpjT4hqSE/Group05?node-id=35-716) 实现的 SwiftUI 原生 iOS 灵感记录应用。最低 iOS 17，无第三方运行依赖，无后端账号。
 
@@ -10,13 +10,13 @@
 
 ## 下载与手机安装
 
-GitHub 当前源码版本为 **1.2.2（5）**。点击 **Code → Download ZIP** 下载完整源码，或使用 `git clone https://github.com/MosNagant/thought-mosaic.git`。源码 ZIP、浏览器文件和模拟器 App 都不能直接在 iPhone 上点击安装。
+本工程版本为 **1.3.0（6）**；GitHub 主分支与本地开发版的同步状态以提交记录为准。点击 **Code → Download ZIP** 下载完整源码，或使用 `git clone https://github.com/MosNagant/thought-mosaic.git`。源码 ZIP、浏览器文件和模拟器 App 都不能直接在 iPhone 上点击安装。
 
 - **Mac / Windows 浏览器测试**：按 [`web/README.md`](web/README.md) 启动。首次从 GitHub 下载后，运行 `python3 web/scripts/setup_ocr.py` 补齐并校验 OCR 运行文件，再启动本地网页服务。
 - **iPhone 原生测试**：在 Mac 上用 Xcode 打开 `ThoughtMosaic.xcodeproj`，按下面的签名说明设置开发团队、Bundle ID 和 App Group，选择已配对的 iPhone 后运行。仓库不包含个人证书、签名描述文件或手机记录。
 - **给其他人安装**：需要分别配置有效的真机签名，或通过 Apple Developer Program / TestFlight 分发；本仓库尚未提供 TestFlight 邀请或通用真机安装包。
 
-免费 Personal Team 的开发描述文件有效期为 7 天，到期需重新构建安装，详见 [Apple 账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account/)。网页公开地址仍是旧版；同步源码不会自动更新该网址。
+免费 Personal Team 的开发描述文件有效期为 7 天，到期需重新构建安装，详见 [Apple 账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account/)。GitHub Pages 随网页主分支自动部署；原来的 chatgpt.site 地址保留旧版。
 
 ## 运行
 
@@ -39,20 +39,20 @@ Xcode 27 的模拟器窗口位于 **Xcode → Open Developer Tool → Device Hub
 - 独立标题、全文样式、清单和表格；照片、相机、手绘、PDF/TXT、文档扫描与本地图片文字识别。
 - 麦克风录音、计时、停止、播放；纯语音也可以保存。
 - 标签搜索、多选、新建和取消修改。
-- 一步保存：在编辑页随时点 **Tags** 选择标签，完成后直接点右上角 **Save**，出现 **Record saved** 后点 **Done**。新建记录回 Record 首页；编辑已有记录回原详情/列表，保留原返回路径。返回可选择 **Keep draft / Discard record / Keep editing**。
+- 记录保存：纯文字可直接 **Save**；图片记录先进入标签确认页，可补选或新建标签，点顶部勾号完成。**Record saved → Done** 后，新建记录回 Record 首页，已有记录编辑回原详情/列表，Board 内创建回原板。返回仍可选择 **Keep draft / Discard record / Keep editing**。
 - 首页右上角 **Drafts** 常驻入口，显示缩略图、Draft 标记和 **Continue editing**；多份草稿独立保存，重启后恢复，保存或丢弃一条不会清掉其他草稿。
 - 首页左上角打开左侧 **Record overview**：真实总数、Boards、Last 7 days、彩色活动方格、Trends 和可直接打开的最近记录。
 - 查找支持标签汇总、**Untagged**、搜索、日期/最近查看/收藏筛选、瀑布流与列表；纯文字详情直接显示正文。删除有 **Undo**，加入灵感板需要先选板再确认。
 - 灵感板支持导入、拖动、手动连接；AI 关联仅按共同标签本地演示，显示原因并由用户采用。
 - 我的：本地资料、实际统计、标签重命名/合并/移除/排序、30 天最近删除、完整备份导入导出。
 - 桌面小组件点击后进入相机；URL scheme 支持 `thoughtmosaic://direct`、`thoughtmosaic://camera`、`thoughtmosaic://screenshot`。
-- 全新安装自动放入原稿的英文记录、五个灵感板和灰色示例素材；已有数据保持原样。长按首页 **Add record** 可打开 **Quick capture demo / Try the Figma example**。
+- 全新安装自动放入原稿的英文记录、五个灵感板和 Figma 示例素材；已有数据保持原样。长按首页 **Add record** 可打开 **Quick capture demo / Try the Figma example**。
 
 数据仅保存于当前设备，未实现云同步。iOS 与浏览器各使用自己的备份格式，尚不能互相导入；导入新增独立副本。录音保存为音频，不包含语音转文字。卸载应用会移除本地记录。
 
 ## 四种快捷唤醒怎么用
 
-浏览器：点击[打开四方案体验](https://thought-mosaic-demo.fastlime130.chatgpt.site/?entry=a1)，可切换 A1 / A2 / B / C。iOS：长按 Record 首页的 **Add record**，选择 **Quick capture demo**；浏览器也可右键 Add record。
+浏览器：点击[打开四方案体验](https://mosnagant.github.io/thought-mosaic/?entry=a1)，可切换 A1 / A2 / B / C。iOS：长按 Record 首页的 **Add record**，选择 **Quick capture demo**；浏览器也可右键 Add record。
 
 - **A1**：浏览场景点“模拟截图”，再点“记录灵感”，截图会自动带入编辑器。
 - **A2**：点“拍照记录”组件，拍下示例画面；真机也可以打开系统相机。
@@ -120,6 +120,14 @@ bash scripts/test-ios.sh
 ## 更新日志
 
 历史条目中的 `output/` 和 `artifacts/` 是本机交付包、截图及测试记录，不随 GitHub 源码 ZIP 提供；源代码、应用素材与可重复运行的测试包含在仓库中。
+
+### 2026-12-07 · 1.3.0（6）记录 2 原型与屏幕比例
+
+- **设计基准**：切换到用户指定的「01 Record / 记录 2」，采用像素首页、带图片的分类与灵感板、黑白资料进度环和新版 Drafts。
+- **屏幕比例**：首页按可用高度分配日期、引言、分类画布与底部导航，缩小多余空白；小屏保持主要按钮可达，长内容和大字号仍允许正常滚动。新建灵感板按可用高度缩放装饰画布，保留 44pt/px 素材入口；编辑器收起键盘合并到单行工具栏。
+- **图片保存**：编辑后先确认标签，支持新建标签、取消及返回继续编辑；保存前不提前创建正式记录，保留原有多草稿和来源页面语义。
+- **数据与分发**：保留已有记录、真实标签数量与首页标签选择，也保留浏览器扫码入口。本轮尚未覆盖安装实体手机。
+- **验证与修复**：29 项 Swift 核心测试与 23 项浏览器单元测试通过；iPhone 18 Pro、小屏及大字号关键 UI 回归通过。浏览器在 402×874、360×780、360×640、768×1024、1280×800 检查首页无多余整页滚动；图片标签确认、长文字编辑、草稿、来源返回及新建灵感板回归通过。修复示例图片挡住标题输入、点击范围过小和计数靠近箭头等问题。
 
 ### 2026-12-07 · 同步 1.2.2 源码到 GitHub
 

@@ -62,6 +62,7 @@ function render() {
     $('#thought').addEventListener('input', event => { state.note.text = event.target.value;fitText(); $('#character-count').textContent = `${Array.from(state.note.text).length} characters`; updateSave(); scheduleDraft(); });
     bindStructuredEditor(state.note, ()=>{updateSave();scheduleDraft();});
     renderAttachments();
+    $('.editor-paper').append($('.main-editor-toolbar'));
     $('#note-category')?.addEventListener('change', event => { state.note.category = event.target.value; scheduleDraft(); });
   }
 }
@@ -92,7 +93,11 @@ function editorMarkup() {
   return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Save record" ${hasContent(state.note)?'':'disabled'}>${icon('check')}</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div><section class="editor-inline-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${state.note.tags.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('')}</div></section>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
 }
 function reviewMarkup() {
- return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div>${categoryPicker(state.note)}</section></section>`;
+ return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${reviewTagsMarkup()}</div><button class="btn review-new-tag" data-action="new-review-tag">+ New tag</button></section></section>`;
+}
+function reviewTagsMarkup() {
+  state.reviewTagOptions=normalizeTags([...(state.reviewTagOptions||[]),...state.note.tags]);
+  return state.reviewTagOptions.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="toggle-review-tag" data-tag="${esc(t)}" aria-pressed="${state.note.tags.includes(t)}">${esc(t)}</button>`).join('');
 }
 function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}Add tag</button>`; }
 function renderAttachments() {
@@ -153,6 +158,7 @@ async function requestExit(next = returnFromEditor) {
 }
 async function save() {
   if (!['editor','review'].includes(state.view) || !hasContent(state.note) || state.busy || state.recording) return;
+  if(state.view==='editor'&&state.note.attachments.some(a=>['image','photo','screenshot','drawing','sample'].includes(a.kind))){document.activeElement?.blur();state.reviewTagOptions=[...state.note.tags];state.view='review';render();window.scrollTo(0,0);return;}
   state.busy = true; updateSave(); $('#save-note').textContent = 'Saving…';
   try {
     clearTimeout(draftTimer); await draftQueue.catch(() => {});
@@ -191,9 +197,9 @@ function openHomeTags(editing) {
   draw();
 }
 
-function openTags(onCommit=null) {
+function openTags(onCommit=null,newTag=false) {
   let chosen=[...state.note.tags], query='';
-  const commit=async()=>{state.note.tags=normalizeTags(chosen);if(onCommit){await onCommit(state.note.tags);return;}closeDialog();if($('#selected-tags'))$('#selected-tags').innerHTML=state.note.tags.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('');scheduleDraft();};
+  const commit=async()=>{state.note.tags=normalizeTags(chosen);if(onCommit){await onCommit(state.note.tags);return;}closeDialog();if($('#selected-tags'))$('#selected-tags').innerHTML=state.view==='review'?reviewTagsMarkup():state.note.tags.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('');scheduleDraft();};
   function sheet(){
     openDialog(`${dialogHeader('Select tags')}<div class="dialog-body"><p class="tag-subtitle">Choose tags for this ${state.note.attachments.length?'image':'record'}.</p><label class="tag-search-wrap">${icon('search')}<input class="tag-search" id="tag-search" placeholder="Search tags" aria-label="Search or create tags" autocomplete="off" maxlength="48" value="${esc(query)}"><button id="clear-tag-search" aria-label="Clear tag search">×</button></label><div class="dialog-scroll"><p class="dialog-label">Selected</p><div class="tag-options" id="chosen-tag-options"></div><p class="dialog-label" id="tag-results-label">Recent tags</p><div class="tag-options" id="tag-options"></div><div id="create-tag-area"></div></div><button class="btn primary tag-confirm" id="confirm-tags">Done</button></div>`,{className:'tag-dialog final-sheet'});
     const input=$('#tag-search');
@@ -211,13 +217,13 @@ function openTags(onCommit=null) {
   }
   async function finish(){const q=normalizeTags([query])[0];if(q){const exact=normalizeTags([...chosen,...allTags()]).find(t=>t.toLocaleLowerCase()===q.toLocaleLowerCase());if(exact)chosen=normalizeTags([...chosen,exact]);else{confirmCreate(true);return;}}try{await commit();}catch(error){report(error);}}
   function confirmCreate(finishAfter){
-    openDialog(`${dialogHeader('New tag')}<form class="dialog-body" id="new-tag-form"><input class="tag-search" id="new-tag-name" aria-label="New tag name" maxlength="48" value="${esc(query.trim())}" required><button class="btn primary" type="submit">Create tag</button><button class="btn" id="cancel-new-tag" type="button">Cancel</button></form>`,{className:'tag-create-dialog',onCancel:sheet});
-    $('#cancel-new-tag').onclick=sheet;
+    openDialog(`${dialogHeader('New tag')}<form class="dialog-body" id="new-tag-form"><input class="tag-search" id="new-tag-name" aria-label="New tag name" maxlength="48" value="${esc(query.trim())}" required><button class="btn primary" type="submit">Create tag</button><button class="btn" id="cancel-new-tag" type="button">Cancel</button></form>`,{className:'tag-create-dialog',onCancel:newTag?closeDialog:sheet});
+    const cancelCreate=newTag?closeDialog:sheet;$('#cancel-new-tag').onclick=cancelCreate;
     // Closing this nested confirmation returns to the same selection and search.
-    $('#dialog [data-dialog="close"]').onclick=e=>{e.stopPropagation();sheet();};
+    $('#dialog [data-dialog="close"]').onclick=e=>{e.stopPropagation();cancelCreate();};
     $('#new-tag-form').onsubmit=async e=>{e.preventDefault();const q=normalizeTags([$('#new-tag-name').value])[0];if(!q)return;chosen=normalizeTags([...chosen,q]);query='';try{if(finishAfter)await commit();else sheet();}catch(error){report(error);}};
   }
-  sheet();
+  if(newTag)confirmCreate(true);else sheet();
 }
 
 async function imageAttachment(file) {
@@ -402,6 +408,8 @@ app.addEventListener('click', async event => {
       case 'save': await save(); break;
       case 'finish-typing': $('#thought').blur(); button.focus(); break;
       case 'tags': openTags(); break;
+      case 'new-review-tag': openTags(null,true); break;
+      case 'toggle-review-tag': {const tag=button.dataset.tag;state.note.tags=state.note.tags.includes(tag)?state.note.tags.filter(t=>t!==tag):normalizeTags([...state.note.tags,tag]);$('#selected-tags').innerHTML=reviewTagsMarkup();scheduleDraft();break;}
       case 'choose-table': showTablePicker(); break;
       case 'add-image': $('#thought').blur(); $('#image-picker').click(); break;
       case 'remove-attachment': state.note.attachments = state.note.attachments.filter(a => a.id !== button.dataset.id); renderAttachments(); updateSave(); scheduleDraft(); break;
@@ -544,3 +552,7 @@ function recordMenu(id){const n=state.notes.find(n=>n.id===id);if(!n)return;open
 app.addEventListener('contextmenu',e=>{if(e.target.closest('.category-new')){e.preventDefault();openDialog(`${dialogHeader('Quick capture demo')}<div class="dialog-body">${ENTRY_ORDER.map(id=>`<button class="btn" data-quick-plan="${id}">${ENTRY_PLANS[id].code} · ${ENTRY_PLANS[id].title}</button>`).join('')}</div>`);document.querySelectorAll('[data-quick-plan]').forEach(b=>b.onclick=()=>{closeDialog();openEntries(b.dataset.quickPlan);});}});
 
 app.addEventListener('contextmenu',e=>{if(e.target.closest('[data-action="find-all-tags"]')){e.preventDefault();state.tagMenu=true;render();}});
+
+// Visual viewport follows the on-screen keyboard; only the editor body scrolls.
+function updateEditorViewport(){document.documentElement.style.setProperty('--editor-height',`${window.visualViewport?.height||window.innerHeight}px`);}
+window.visualViewport?.addEventListener('resize',updateEditorViewport);window.addEventListener('resize',updateEditorViewport);updateEditorViewport();

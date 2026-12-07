@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="184" height="96" viewBox="0 0 184 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Pixel surface / Painting &#194;&#183; 8px grid">
+<path d="M0 16H24V8H64V0H112V8H160V0H184V32H176V72H160V88H120V96H72V88H24V80H0V16ZM0 0H8V8H0V0ZM167.5 80H175.5V88H167.5V80Z" fill="#FE9F10"/>
+<mask id="stroke0_0_30" fill="white">
+<path d="M0 16H24V8H64V0H112V8H160V0H184V32H176V72H160V88H120V96H72V88H24V80H0V16ZM0 0H8V8H0V0ZM167.5 80H175.5V88H167.5V80Z"/>
+</mask>
+<path d="M0 16H24V8H64V0H112V8H160V0H184V32H176V72H160V88H120V96H72V88H24V80H0V16ZM0 0H8V8H0V0ZM167.5 80H175.5V88H167.5V80Z" stroke-width="1.6" stroke="#FE9F10" mask="url(#stroke0_0_30)"/>
+</g>
+</svg>

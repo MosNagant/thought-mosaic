@@ -9,6 +9,7 @@ private enum FindBottomChrome {
 struct LibraryView: View {
     @EnvironmentObject private var store: MosaicStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filter = MosaicNoteFilter()
     @AppStorage("findUsesList") private var listLayout = false
     @State private var tagOverview = true
@@ -32,7 +33,11 @@ struct LibraryView: View {
             let wide = geometry.size.width >= 600
             let contentWidth = min(geometry.size.width, wide ? 900 : 440)
             let columns = wide ? min(4, max(2, Int((contentWidth - 28) / 187))) : 2
-            let artworkScale = wide ? (contentWidth - 40 - CGFloat(columns - 1) * 12) / CGFloat(columns) / 175 : 1
+            let widthScale = max(0.01, (contentWidth - 40 - CGFloat(columns - 1) * 12) / CGFloat(columns) / 175)
+            // Fit the reference's two group rows above the navigation capsule.
+            // More groups and accessibility text sizes remain naturally scrollable.
+            let heightScale = max(0.35, min(1, (geometry.size.height - 94 - 206 - 138) / 320))
+            let artworkScale = wide || typeSize.isAccessibilitySize ? widthScale : min(widthScale, heightScale)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 searchBar
@@ -62,8 +67,8 @@ struct LibraryView: View {
                         }
                     }.padding(.top, 16)
                 }
-            }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20).frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
-        }.contentMargins(.bottom, deletedID == nil ? FindBottomChrome.clearance : 0, for: .scrollContent).scrollDismissesKeyboard(.interactively).background(MosaicTheme.canvas)
+            }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 8).frame(maxWidth: contentWidth).frame(maxWidth: .infinity)
+        }.contentMargins(.bottom, deletedID == nil ? 94 : 0, for: .scrollContent).scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).background(MosaicTheme.canvas)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { deletionFeedback }
         }
@@ -189,7 +194,7 @@ private struct FindGroupCard: View {
             .foregroundStyle(MosaicTheme.ink)
     }
     @ViewBuilder private var groupPreview: some View {
-        if !notes.contains(where: { $0.attachments.contains { [.photo, .screenshot, .drawing].contains($0.kind) } || UIKitSampleArtwork.asset(for: $0) != nil }), notes.contains(where: { $0.attachments.contains { $0.kind == .sample } }), ["poster", "colors", "shows"].contains(title.lowercased()) {
+        if !notes.contains(where: { $0.attachments.contains { [.photo, .screenshot, .drawing].contains($0.kind) } }), notes.contains(where: { $0.attachments.contains { $0.kind == .sample } }), ["poster", "colors", "shows"].contains(title.lowercased()) {
             HiFiGroupArtwork(tag: title)
         } else if title.caseInsensitiveCompare("Colors") == .orderedSame {
             VStack(spacing: 8) { mediaSlot(at: 0); mediaSlot(at: 1).frame(height: 38) }
@@ -279,27 +284,28 @@ private struct HiFiGroupArtwork: View {
     let tag: String
     var body: some View {
         GeometryReader { geometry in
-            let scale = geometry.size.width / 175
+            let designHeight: CGFloat = tag.lowercased() == "shows" ? 135 : 160
+            let scale = max(geometry.size.width / 175, geometry.size.height / designHeight)
             ZStack(alignment: .topLeading) {
                 switch tag.lowercased() {
                 case "poster":
-                    Color(red:225/255,green:213/255,blue:253/255)
-                    RoundedRectangle(cornerRadius:14).fill(Color(red:206/255,green:180/255,blue:246/255)).frame(width:76,height:128).offset(x:12,y:16)
-                    Image("HiFiFindGroupPlaceholder0").offset(x:38,y:69.5)
-                    Image("HiFiFindGroupPlaceholder0").offset(x:117.5,y:89.5)
+                    Image("Record2FindPosterBackground").resizable().scaledToFill().frame(width:319,height:398).clipped().offset(x:-51,y:-123)
+                    Image("Record2FindPosterForeground").resizable().frame(width:132,height:165)
+                        .offset(y:-5).frame(width:76,height:128,alignment:.topLeading)
+                        .clipShape(RoundedRectangle(cornerRadius:14)).offset(x:12,y:16)
                 case "colors":
-                    Color(red:159/255,green:200/255,blue:253/255)
-                    RoundedRectangle(cornerRadius:14).fill(Color(red:52/255,green:136/255,blue:246/255)).frame(width:151,height:82).offset(x:12,y:16)
-                    Image("HiFiFindGroupPlaceholder1").offset(x:75.5,y:46.5)
-                    Image("HiFiFindGroupPlaceholder2").offset(x:75.5,y:114.5)
+                    Image("Record2FindColorsBackground").resizable().scaledToFill().frame(width:175,height:312).clipped().offset(y:-101)
+                    Image("Record2FindColorsForeground").resizable().frame(width:152,height:82)
+                        .clipShape(RoundedRectangle(cornerRadius:14)).offset(x:12,y:16)
                 default:
-                    Color(red:254/255,green:207/255,blue:206/255)
-                    RoundedRectangle(cornerRadius:14).fill(Color(red:254/255,green:117/255,blue:109/255)).frame(width:76,height:95).offset(x:12,y:16)
-                    Image("HiFiFindGroupPlaceholder3").offset(x:38,y:53)
-                    Image("HiFiFindGroupPlaceholder4").offset(x:117.5,y:68.5)
+                    Image("Record2FindShowsBackground").resizable().scaledToFill().frame(width:246,height:440).clipped().offset(x:-53,y:-167)
+                    Image("Record2FindShowsForeground").resizable().frame(width:142.47,height:253)
+                        .offset(x:-61.57,y:-142).frame(width:76,height:95,alignment:.topLeading)
+                        .clipShape(RoundedRectangle(cornerRadius:14)).offset(x:12,y:16)
                 }
-            }.frame(width:175,height:tag.lowercased() == "shows" ? 135 : 160,alignment:.topLeading).clipped().scaleEffect(scale,anchor:.topLeading)
-        }.accessibilityHidden(true)
+            }.frame(width:175,height:designHeight,alignment:.topLeading).clipped().scaleEffect(scale,anchor:.topLeading)
+                .offset(x:(geometry.size.width-175*scale)/2,y:(geometry.size.height-designHeight*scale)/2)
+        }.clipped().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

@@ -6,136 +6,253 @@ struct RecordHomeView: View {
     @State private var entryLab = false
     @State private var choosingHomeTags = false
     @State private var pendingCapture: CaptureSession?
+    @State private var headerHeight: CGFloat = 254
     let capture: (MosaicNote, CaptureEntry) -> Void
     let showOverview: () -> Void
+
     private var greeting: String {
         let name = store.archive.profile?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? "Hi,Gavin!" : "Hi,\(name)!"
     }
-    // Positions and actual exported vector dimensions from the high-fidelity frame.
-    private let slots: [(asset:String,x:CGFloat,y:CGFloat,w:CGFloat,h:CGFloat,ax:CGFloat,ay:CGFloat)] = [
-        ("HiFiHomeNote",20,100,128,121,76,102),
-        ("HiFiHomeIdeas",270,81,112,104,20,20),
-        ("HiFiHomeVisual",76,209,149,111,28,86),
-        ("HiFiHomeReading",232,211,138,111,26,84),
-        ("HiFiHomeFeelings",20,316,166,112,29,84),
-        ("HiFiHomePainting",194,321,188,94,150,70)
+
+    // These are the original pixel artwork layers from frame 823:7515, not redrawn shapes.
+    // Coordinates describe decoration within the mosaic only; the surrounding page uses flow layout.
+    private struct PixelLayer {
+        let slot: Int
+        let asset: String
+        let x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
+    }
+    private let layers: [PixelLayer] = [
+        .init(slot:0,asset:"PixelSurfaceNote8PxGrid",x:16,y:426,width:128,height:104),
+        .init(slot:0,asset:"PixelSurfaceNote8PxGrid1",x:32,y:530,width:8,height:8),
+        .init(slot:0,asset:"PixelSurfaceNote8PxGrid1",x:144,y:507,width:8,height:8),
+        .init(slot:0,asset:"PixelSurfaceNote8PxGrid1",x:128,y:418,width:8,height:8),
+        .init(slot:0,asset:"PixelSurfaceNote8PxGrid1",x:88,y:410,width:8,height:8),
+        .init(slot:-1,asset:"AddRecordPixelMosaic",x:146,y:394,width:119,height:115),
+        .init(slot:1,asset:"CategoryIdeas",x:273,y:413,width:112,height:104),
+        .init(slot:1,asset:"PixelSurfaceIdeas8PxGrid",x:369,y:509,width:8,height:8),
+        .init(slot:1,asset:"PixelSurfaceIdeas8PxGrid",x:265,y:493,width:8,height:8),
+        .init(slot:1,asset:"PixelSurfaceIdeas8PxGrid",x:361,y:517,width:8,height:8),
+        .init(slot:2,asset:"CategoryTravel",x:49,y:544,width:149,height:111),
+        .init(slot:2,asset:"PixelSurfaceVasual8PxGrid",x:163,y:531,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:52,y:637,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:44,y:629,width:8,height:8),
+        .init(slot:2,asset:"PixelSurfaceVasual8PxGrid",x:43,y:610,width:8,height:8),
+        .init(slot:2,asset:"PixelSurfaceVasual8PxGrid1",x:35,y:587,width:8,height:8),
+        .init(slot:2,asset:"PixelSurfaceVasual8PxGrid2",x:27,y:547,width:160,height:96),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid",x:204,y:525,width:152.5,height:120),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:332,y:637,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:340,y:629,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:348,y:637,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:340,y:581,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:332,y:589,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:196,y:557,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:340,y:605,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:332,y:597,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:356,y:589,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:348,y:597,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:348,y:589,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:340,y:589,width:8,height:8),
+        .init(slot:3,asset:"PixelSurfaceReading8PxGrid1",x:332,y:581,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfaceFeelings8PxGrid",x:20,y:653,width:159.563,height:104),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:164,y:661,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:172,y:653,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:36,y:645,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:179,y:704,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:142,y:749,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:28,y:749,width:8,height:8),
+        .init(slot:4,asset:"PixelSurfacePainting8PxGrid",x:84,y:757,width:8,height:8),
+        .init(slot:5,asset:"PixelSurfacePainting8PxGrid1",x:196,y:663,width:184,height:96),
+        .init(slot:5,asset:"PixelSurfacePainting8PxGrid2",x:372,y:639,width:8,height:8),
+        .init(slot:5,asset:"PixelSurfacePainting8PxGrid2",x:188,y:735,width:8,height:8),
+        .init(slot:5,asset:"PixelSurfacePainting8PxGrid2",x:372,y:751,width:8,height:8),
+        .init(slot:5,asset:"PixelSurfacePainting8PxGrid2",x:308,y:648,width:8,height:8)
     ]
+    private let slots: [(x:CGFloat,y:CGFloat,w:CGFloat,h:CGFloat,labelY:CGFloat,ax:CGFloat,ay:CGFloat)] = [
+        (16,426,128,104,454,31,497), (273,413,112,104,443,295,492),
+        (27,547,171,108,572,69,611), (204,525,152.5,120,561,218,604),
+        (20,653,166,112,684,39,727), (194,663,188,96,688,225,726)
+    ]
+
     var body: some View {
         GeometryReader { viewport in
             let wide = viewport.size.width >= 700
-            let compact = !wide && viewport.size.height < 720 && !typeSize.isAccessibilitySize
+            let compact = viewport.size.height < 760 && !typeSize.isAccessibilitySize
+            let navigationClearance: CGFloat = 104
             ScrollView {
                 if wide {
-                    HStack(alignment:.top,spacing:24) {
-                        header(compact:false).frame(width:300)
-                        categoryPanel(compact:viewport.size.height < 720).frame(maxWidth:480)
-                            .clipShape(RoundedRectangle(cornerRadius:36))
-                    }.padding(24).frame(maxWidth:900).frame(maxWidth:.infinity)
+                    let panelWidth = min(480, viewport.size.width - 372)
+                    HStack(alignment: .top, spacing: 24) {
+                        header(compact: compact).frame(width: 300)
+                        categoryPanel(width: panelWidth, availableHeight: viewport.size.height - navigationClearance - 48)
+                            .clipShape(RoundedRectangle(cornerRadius: 32))
+                    }.padding(24).padding(.bottom, navigationClearance)
+                        .frame(maxWidth: 900).frame(maxWidth: .infinity)
                 } else {
-                    VStack(spacing:0) {
-                        header(compact:compact)
-                        categoryPanel(compact:compact)
-                    }.background(MosaicTheme.dark).frame(maxWidth:440).frame(maxWidth:.infinity)
+                    let width = min(viewport.size.width, 440)
+                    VStack(spacing: 0) {
+                        header(compact: compact)
+                            .background(GeometryReader { proxy in Color.clear.preference(key: HomeHeaderHeightKey.self, value: proxy.size.height) })
+                        categoryPanel(width: width, availableHeight: viewport.size.height - headerHeight - navigationClearance)
+                    }.frame(width: width).background(MosaicTheme.dark)
+                        .padding(.bottom, navigationClearance).background(.white)
+                        .frame(maxWidth: .infinity, minHeight: viewport.size.height, alignment: .top)
                 }
-            }.contentMargins(.bottom,108,for:.scrollContent)
-                .background(wide ? MosaicTheme.dark : .white,ignoresSafeAreaEdges:[])
-        }.background(MosaicTheme.dark.ignoresSafeArea(edges:[.top,.leading,.trailing]))
-            .toolbar(.hidden,for:.navigationBar)
-            .preference(key:MosaicDarkHeaderKey.self,value:1)
-            .sheet(isPresented:$choosingHomeTags) {HomeTagsSheet().preferredColorScheme(.light)}
-            .sheet(isPresented:$entryLab,onDismiss:{if let pendingCapture {self.pendingCapture=nil;capture(pendingCapture.note,pendingCapture.entry)}}) {EntryLabView {note,entry in pendingCapture=CaptureSession(note:note,entry:entry);entryLab=false}.preferredColorScheme(.light)}
+            }.scrollBounceBehavior(.basedOnSize)
+                .background(wide ? MosaicTheme.dark : .white, ignoresSafeAreaEdges: [])
+                .onPreferenceChange(HomeHeaderHeightKey.self) { if $0 > 0 { headerHeight = ceil($0) } }
+                .overlay(alignment: .top) {
+                    MosaicTheme.dark.frame(height: viewport.safeAreaInsets.top)
+                        .offset(y: -viewport.safeAreaInsets.top).allowsHitTesting(false).accessibilityHidden(true)
+                }
+        }.background(MosaicTheme.dark.ignoresSafeArea(edges: [.top, .leading, .trailing]))
+            .toolbar(.hidden, for: .navigationBar)
+            .preference(key: MosaicDarkHeaderKey.self, value: 1)
+            .sheet(isPresented: $choosingHomeTags) { HomeTagsSheet().preferredColorScheme(.light) }
+            .sheet(isPresented: $entryLab, onDismiss: {
+                if let pendingCapture { self.pendingCapture = nil; capture(pendingCapture.note, pendingCapture.entry) }
+            }) { EntryLabView { note, entry in pendingCapture = CaptureSession(note: note, entry: entry); entryLab = false }.preferredColorScheme(.light) }
     }
-    private func categoryPanel(compact:Bool) -> some View {
-                VStack(spacing:0) {
-                    Capsule().fill(Color(white:0.66)).frame(width:60,height:6).padding(.top,12)
-                        .accessibilityHidden(true)
-                    GeometryReader { geometry in
-                        let artWidth = geometry.size.width * (compact ? 0.85 : 1)
-                        let scale=artWidth/402
-                        ZStack(alignment:.topLeading) {
-                            ForEach(Array(store.archive.visibleHomeTags.enumerated()),id:\.element) { index,tag in
-                                bubble(tag,slot:index,scale:scale)
-                            }
-                            Button {capture(MosaicNote(),.direct)} label:{
-                                VStack(spacing:9) {
-                                    Image("HiFiPlus").resizable().scaledToFit().frame(width:24,height:24)
-                                    Text("Add record").font(MosaicFont.label)
-                                }.frame(width:104*scale,height:110*scale)
-                                    .background {Image("HiFiHomeAdd").resizable().scaledToFit()}
-                            }.buttonStyle(.plain).position(x:203*scale,y:111*scale)
-                                .accessibilityIdentifier("newNote")
-                                .contextMenu {
-                                    Button("Quick capture demo") {entryLab=true}.accessibilityIdentifier("entryLab")
-                                    Button("Try the Figma example") {capture(MosaicNote(text:"Their gestures feel so natural. I want to use them in my next figure drawing.",tags:["Street observation","Drawing reference"],attachments:[.init(kind:.sample,filename:"")]),.sample)}.accessibilityIdentifier("sampleFlow")
-                                }
-                        }.offset(x:(geometry.size.width-artWidth)/2,y:-18*scale)
-                    }.aspectRatio(402/(compact ? 374 : 440),contentMode:.fit)
-                    if store.archive.visibleHomeTags.isEmpty {
-                        Text("Choose your home tags to see their records here.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).padding(.horizontal,20)
+
+    @ViewBuilder private func categoryPanel(width: CGFloat, availableHeight: CGFloat) -> some View {
+        let widthScale = (width - 20) / 402
+        let heightScale = (availableHeight - 74) / 374
+        let scale = typeSize.isAccessibilitySize ? widthScale : max(0.66, min(widthScale, heightScale))
+        if typeSize.isAccessibilitySize {
+            accessibleCategoryPanel(width: width)
+        } else {
+        VStack(spacing: 0) {
+            Capsule().fill(Color(white: 0.66)).frame(width: 60, height: 6).padding(.top, 12).padding(.bottom, 12).accessibilityHidden(true)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in
+                    if layer.slot < store.archive.visibleHomeTags.count {
+                        Image("Record2Home" + layer.asset).resizable().scaledToFit()
+                            .frame(width: layer.width * scale, height: layer.height * scale)
+                            .position(x: (layer.x + layer.width / 2) * scale, y: (layer.y - 394 + layer.height / 2) * scale)
+                            .accessibilityHidden(true).allowsHitTesting(false)
                     }
-                    HStack {
-                        NavigationLink {AllRecordTagsView(capture:capture)} label:{Label("All tags",systemImage:"tag").frame(minHeight:44)}.accessibilityIdentifier("allHomeTags")
-                        Spacer()
-                        Button {choosingHomeTags=true} label:{Label("Edit home tags",systemImage:"slider.horizontal.3").frame(minHeight:44)}.accessibilityIdentifier("editHomeTags")
-                    }.font(MosaicFont.meta).buttonStyle(.plain).padding(.horizontal,24).padding(.bottom,20)
-                }.foregroundStyle(MosaicTheme.ink).frame(maxWidth:.infinity)
-                    .background(.white,in:UnevenRoundedRectangle(topLeadingRadius:36,topTrailingRadius:36))
+                }
+                ForEach(Array(store.archive.visibleHomeTags.enumerated()), id: \.element) { index, tag in
+                    bubble(tag, slot: index, scale: scale)
+                }
+                Button { capture(MosaicNote(), .direct) } label: {
+                    VStack(spacing: 8 * scale) {
+                        Image("Record2HomeIconPlus").resizable().scaledToFit().frame(width: 24 * scale, height: 24 * scale)
+                        Text("Add record").font(MosaicFont.text(max(13,15 * scale), "Medium", relativeTo: .subheadline))
+                    }.frame(width: 115 * scale, height: 115 * scale).contentShape(Rectangle())
+                }.buttonStyle(.plain).position(x: 203.5 * scale, y: 57.5 * scale)
+                    .accessibilityIdentifier("newNote")
+                    .contextMenu {
+                        Button("Quick capture demo") { entryLab = true }.accessibilityIdentifier("entryLab")
+                        Button("Try the Figma example") { capture(MosaicNote(text: "Their gestures feel so natural. I want to use them in my next figure drawing.", tags: ["Street observation", "Drawing reference"], attachments: [.init(kind: .sample, filename: "")]), .sample) }.accessibilityIdentifier("sampleFlow")
+                    }
+            }.frame(width: 402 * scale, height: 374 * scale)
+                .frame(maxWidth: .infinity)
+            if store.archive.visibleHomeTags.isEmpty {
+                Text("Choose your home tags to see their records here.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).padding(.horizontal, 20)
+            }
+            HStack(spacing: 12) {
+                NavigationLink { AllRecordTagsView(capture: capture) } label: { Label("All tags", systemImage: "tag").frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityIdentifier("allHomeTags")
+                Button { choosingHomeTags = true } label: { Label("Edit home tags", systemImage: "slider.horizontal.3").frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityIdentifier("editHomeTags")
+            }.font(MosaicFont.meta).buttonStyle(.plain).padding(.horizontal, 16)
+        }.foregroundStyle(MosaicTheme.ink).frame(width: width)
+            .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36))
+        }
     }
-    private func header(compact:Bool) -> some View {
-        VStack(spacing:0) {
-            HStack(spacing:0) {
-                Button(action:showOverview) {
-                    HStack(spacing:10) {
+
+    // Large accessibility text has a natural reading order and scrolls instead of
+    // shrinking its labels into the fixed pixel artwork composition.
+    private func accessibleCategoryPanel(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Button { capture(MosaicNote(), .direct) } label: {
+                Label("Add record", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44).padding(16).contentShape(Rectangle())
+            }.background(MosaicTheme.subtle, in: RoundedRectangle(cornerRadius: 20)).accessibilityIdentifier("newNote")
+            ForEach(store.archive.visibleHomeTags, id: \.self) { tag in
+                NavigationLink { TagRecordsView(tag: tag, capture: capture) } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(tag).font(MosaicFont.page).fixedSize(horizontal: false, vertical: true)
+                        Text("\(store.archive.records(tag: tag).count) records").font(MosaicFont.body)
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(16).contentShape(Rectangle())
+                }.background(MosaicTheme.tagColor(tag).opacity(0.4), in: RoundedRectangle(cornerRadius: 20))
+                    .accessibilityIdentifier("home-tag-\(tag)").accessibilityLabel("\(tag), \(store.archive.records(tag: tag).count) records")
+            }
+            NavigationLink { AllRecordTagsView(capture: capture) } label: {
+                Label("All tags", systemImage: "tag").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 8).contentShape(Rectangle())
+            }.accessibilityIdentifier("allHomeTags")
+            Button { choosingHomeTags = true } label: {
+                Label("Edit home tags", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 8).contentShape(Rectangle())
+            }.accessibilityIdentifier("editHomeTags")
+        }.font(MosaicFont.body).buttonStyle(.plain).foregroundStyle(MosaicTheme.ink)
+            .padding(20).frame(width: width)
+            .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36))
+    }
+
+    private func header(compact: Bool) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button(action: showOverview) {
+                    HStack(spacing: 10) {
                         Group {
-                            if let avatar=store.archive.profile?.avatar, let url=store.repository.mediaURL(for:avatar) {
-                                AttachmentImage(url:url,label:"Profile photo")
-                            } else {Image("HiFiAvatar").resizable().scaledToFill()}
-                        }.frame(width:27,height:27).clipShape(Circle())
+                            if let avatar = store.archive.profile?.avatar, let url = store.repository.mediaURL(for: avatar) {
+                                AttachmentImage(url: url, label: "Profile photo")
+                            } else { Image("Record2HomeEllipse1").resizable().scaledToFill() }
+                        }.frame(width: 27, height: 27).clipShape(Circle())
                         Text(greeting).font(MosaicFont.meta).lineLimit(1).minimumScaleFactor(0.8)
-                    }.frame(minHeight:44).contentShape(Rectangle())
+                    }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Record overview").accessibilityValue(greeting)
                     .accessibilityHint("Opens your records, activity and recent notes from the left.").accessibilityIdentifier("homeOverview")
-                Spacer(minLength:8)
-                NavigationLink {DraftsView(capture:capture)} label:{
-                    HStack(spacing:5) {Image("HiFiDrafts").resizable().scaledToFit().frame(width:16,height:16);Text("Drafts").font(MosaicFont.meta)}
-                        .frame(width:80,height:28).background(Color(white:0.22),in:Capsule()).frame(height:44)
+                Spacer(minLength: 8)
+                NavigationLink { DraftsView(capture: capture) } label: {
+                    HStack(spacing: 5) { Image("Record2HomeIconDrafts").resizable().scaledToFit().frame(width: 16, height: 16); Text("Drafts").font(MosaicFont.meta) }
+                        .frame(width: 80, height: 28).background(Color(white: 0.22), in: Capsule()).frame(height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("homeDrafts").accessibilityLabel("Drafts")
                     .accessibilityValue("\(store.archive.allDrafts.count) unfinished records")
-                NavigationLink {DataPrivacyView()} label:{Image("HiFiSettings").resizable().scaledToFit().frame(width:22,height:22).frame(width:40,height:44)}
+                NavigationLink { DataPrivacyView() } label: { Image("Record2HomeIconSettings").resizable().scaledToFit().frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("homeSettings")
-            }.padding(.top,4)
-            TimelineView(.periodic(from:.now,by:60)) { context in
-                VStack(spacing:4) {
-                    Text(String(Calendar.current.component(.day,from:context.date))).font(MosaicFont.text(compact ? 44 : 72,"Bold",relativeTo:.largeTitle)).frame(height:compact ? 48 : 72)
-                    Text(context.date.formatted(.dateTime.month(.wide).locale(Locale(identifier:"en_US"))) + "  |  " + context.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier:"en_US"))))
-                        .mosaicTypography(compact ? .label : .body).frame(minHeight:compact ? 24 : 28)
+            }.padding(.top, 4)
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                VStack(spacing: 4) {
+                    Text(String(Calendar.current.component(.day, from: context.date)))
+                        .font(MosaicFont.text(compact ? 48 : 64, "Bold", relativeTo: .largeTitle))
+                    Text(context.date.formatted(.dateTime.month(.wide).locale(Locale(identifier: "en_US"))) + "  |  " + context.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US"))))
+                        .font(compact ? MosaicFont.label : MosaicFont.body)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
-            }.frame(maxWidth:.infinity).padding(.bottom,compact ? 8 : 18)
-            Rectangle().fill(Color(white:0.13)).frame(height:1)
+            }.frame(maxWidth: .infinity).padding(.bottom, 10)
+            Rectangle().fill(Color(white: 0.13)).frame(height: 1)
             Text("A falling leaf holds the turning world and its quiet thoughts.")
-                .mosaicTypography(compact ? .label : .body).fixedSize(horizontal:false,vertical:true)
-                .frame(maxWidth:.infinity,alignment:.leading).padding(.top,compact ? 8 : 18)
-            Text("— Jun 12, 2020").mosaicTypography(.date).frame(maxWidth:.infinity,alignment:.trailing).padding(.top,compact ? 8 : 16).padding(.bottom,compact ? 8 : 14)
-        }.foregroundStyle(.white).padding(.horizontal,20).background(MosaicTheme.dark)
+                .font(compact ? MosaicFont.label : MosaicFont.body).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 12)
+            Text("— Jun 12, 2020").font(MosaicFont.date).frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.top, 8).padding(.bottom, 12)
+        }.foregroundStyle(.white).padding(.horizontal, 20).background(MosaicTheme.dark)
     }
-    private func bubble(_ tag:String,slot:Int,scale:CGFloat)->some View {
-        let shape=slots[slot]
-        let count=store.archive.records(tag:tag).count
-        return NavigationLink {TagRecordsView(tag:tag,capture:capture)} label:{
-            ZStack(alignment:.topLeading) {
-                Image(shape.asset).renderingMode(.template).resizable().scaledToFit()
-                    .foregroundStyle(MosaicTheme.palette[slot]).frame(width:shape.w*scale,height:shape.h*scale)
-                VStack(spacing:4) {
-                    Text(tag).font(MosaicFont.text(17,"Bold",relativeTo:.headline)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
-                    Text("\(count) \(count == 1 ? "record" : "records")").font(MosaicFont.meta)
-                }.padding(.horizontal,8).frame(width:shape.w*scale,height:shape.h*0.64*scale).offset(y:shape.h*0.17*scale)
-                Image("HiFiArrow").resizable().scaledToFit().frame(width:16,height:16).frame(width:20,height:20)
-                    .background(.white.opacity(0.35),in:Circle()).position(x:shape.ax*scale,y:shape.ay*scale)
-            }.frame(width:shape.w*scale,height:shape.h*scale).contentShape(Rectangle())
-        }.buttonStyle(.plain).position(x:(shape.x+shape.w/2)*scale,y:(shape.y+shape.h/2)*scale)
+
+    private func bubble(_ tag: String, slot: Int, scale: CGFloat) -> some View {
+        let box = slots[slot]
+        let count = store.archive.records(tag: tag).count
+        return NavigationLink { TagRecordsView(tag: tag, capture: capture) } label: {
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 2 * scale) {
+                    Text(tag).font(MosaicFont.text(max(14,17 * scale), "Bold", relativeTo: .headline))
+                        .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+                    Text("\(count) \(count == 1 ? "record" : "records")").font(MosaicFont.text(max(12,13 * scale), relativeTo: .caption)).lineLimit(1)
+                }.frame(width: (box.w - 12) * scale, height: 52 * scale)
+                    .position(x: (box.w / 2 + (slot == 2 ? 10 : 0)) * scale, y: (box.labelY - box.y + 24) * scale)
+                Image("Record2HomeArrow").resizable().scaledToFit().frame(width: 16 * scale, height: 16 * scale)
+                    .frame(width: 20 * scale, height: 20 * scale).background(.white.opacity(0.35), in: Circle())
+                    .position(x: (box.ax - box.x + 10) * scale, y: (box.ay - box.y + 10) * scale)
+            }.frame(width: box.w * scale, height: box.h * scale).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .position(x: (box.x + box.w / 2) * scale, y: (box.y - 394 + box.h / 2) * scale)
             .accessibilityIdentifier("home-tag-\(tag)").accessibilityLabel("\(tag), \(count) records")
     }
+}
+
+private struct HomeHeaderHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 struct DraftsView: View {
@@ -160,7 +277,7 @@ struct DraftsView: View {
                                 VStack(alignment:.leading,spacing:6) {
                                     Text(draft.title).font(MosaicFont.page).lineLimit(1)
                                     Text("Draft").font(MosaicFont.meta).padding(.horizontal,7).frame(height:22).overlay(Capsule().stroke(Color(white:0.64),lineWidth:1))
-                                    HStack(spacing:8) { Text("Continue editing").font(MosaicFont.label); Image("DraftContinue").accessibilityHidden(true) }.foregroundStyle(MosaicTheme.muted)
+                                    HStack(spacing:8) { Text("Continue editing").font(MosaicFont.label); Image("Record2DraftIconContinueEditing").accessibilityHidden(true) }.foregroundStyle(MosaicTheme.muted)
                                 }.frame(maxWidth:.infinity,alignment:.leading)
                             }.padding(10).frame(minHeight:104).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:18))
                         }.buttonStyle(.plain).accessibilityIdentifier("draft-\(draft.id)")
@@ -174,14 +291,17 @@ struct DraftsView: View {
                         Text("Unfinished records are saved automatically. You can continue them here.").font(MosaicFont.body).foregroundStyle(MosaicTheme.muted)
                     }.padding(20).frame(maxWidth:.infinity,alignment:.leading).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:18))
                 }
-            }.padding(.horizontal,20).padding(.top,18).padding(.bottom,24).frame(maxWidth:402).frame(maxWidth:.infinity)
-        }.safeAreaInset(edge:.top,spacing:0) {
+            }.padding(.horizontal,20).padding(.top,24).padding(.bottom,24).frame(maxWidth:560).frame(maxWidth:.infinity).foregroundStyle(MosaicTheme.ink)
+        }.scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity).background(.white)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32))
+            .safeAreaInset(edge:.top,spacing:0) {
             HStack {
-                Button { dismiss() } label: { Image("DraftBack").frame(width:44,height:44) }.accessibilityLabel("Back")
+                Button { dismiss() } label: { Image("Record2DraftIconBack").frame(width:44,height:44) }.accessibilityLabel("Back")
                 Spacer(); Text("Drafts").font(MosaicFont.page); Spacer(); Color.clear.frame(width:44,height:44)
-            }.padding(.horizontal,8).padding(.top,8).background(.white)
-        }.background(.white).toolbar(.hidden,for:.navigationBar).preference(key:WireframeChromeHiddenKey.self,value:true)
-            .preference(key:MosaicDarkHeaderKey.self,value:2)
+            }.foregroundStyle(.white).padding(.horizontal,8).padding(.top,8).padding(.bottom,16).background(MosaicTheme.dark)
+        }.background(MosaicTheme.dark.ignoresSafeArea(edges: .top)).toolbar(.hidden,for:.navigationBar).preference(key:WireframeChromeHiddenKey.self,value:true)
+            .preference(key:MosaicDarkHeaderKey.self,value:3)
             .alert("Discard draft?",isPresented:Binding(get:{discarding != nil},set:{if !$0 {discarding=nil}})) {
                 Button("Discard draft",role:.destructive) { if let discarding { _ = store.discardDraft(id:discarding.id) }; discarding=nil }
                 Button("Cancel",role:.cancel) { discarding=nil }

@@ -5,54 +5,59 @@ import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @EnvironmentObject private var store: MosaicStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     let capture:(MosaicNote,CaptureEntry)->Void
     let browse:(WorkspaceTab)->Void
     private var profile:MosaicProfile {store.archive.profile ?? MosaicProfile()}
     var body: some View {
+        GeometryReader { geometry in
+        let compact = geometry.size.height < 700 && !typeSize.isAccessibilitySize
+        let ringSize:CGFloat = compact ? 100 : 136
+        let avatarSize = ringSize * 116 / 136
         ScrollView {
             VStack(spacing:0) {
                 VStack(spacing:0) {
                     HStack {
                         Text("Thoughtmosaic").font(MosaicFont.label)
                         Spacer()
-                        Image("HiFiCoin").resizable().scaledToFit().frame(width:16,height:16)
+                        Image("Record2ProfileCoin").resizable().scaledToFit().frame(width:18,height:18)
                         Text("120").font(MosaicFont.meta)
-                        NavigationLink {DataPrivacyView()} label:{Image("HiFiSettings").resizable().scaledToFit().frame(width:22,height:22).frame(width:40,height:44)}.accessibilityLabel("Settings")
+                        NavigationLink {DataPrivacyView()} label:{Image("HiFiSettings").resizable().scaledToFit().frame(width:22,height:22).frame(width:44,height:44)}.accessibilityLabel("Settings")
                     }.padding(.top,4)
-                    Text(profile.name).mosaicTypography(.pageTitle).multilineTextAlignment(.center).padding(.top,12)
+                    Text(profile.name).font(MosaicFont.page).multilineTextAlignment(.center).padding(.top,compact ? 8 : 12)
                     Text(profile.handle.isEmpty ? "@mosaic" : "@"+profile.handle).font(MosaicFont.meta).foregroundStyle(.white.opacity(0.8)).padding(.top,4)
                     NavigationLink {EditProfileView(profile:profile)} label:{
                         ZStack {
                             Circle().stroke(.white.opacity(0.25),lineWidth:6)
-                            Circle().trim(from:0,to:CGFloat(profile.completion)/100).stroke(MosaicTheme.blue,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+                            Circle().trim(from:0,to:CGFloat(profile.completion)/100).stroke(.white,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
                             if let avatar=profile.avatar,let url=store.repository.mediaURL(for:avatar) {
-                                AttachmentImage(url:url,label:"Profile photo").frame(width:116,height:116).clipShape(Circle())
-                            } else {Image("HiFiProfileAvatar").resizable().scaledToFit().frame(width:116,height:116)}
-                            Text("\(profile.completion)%").font(MosaicFont.meta).foregroundStyle(MosaicTheme.dark).padding(.horizontal,12).frame(height:24).background(MosaicTheme.blue,in:Capsule()).offset(y:62)
-                        }.frame(width:124,height:124)
-                    }.buttonStyle(.plain).accessibilityLabel("Edit profile").accessibilityValue("Profile completion \(profile.completion) percent").padding(.top,20).padding(.bottom,18)
+                                AttachmentImage(url:url,label:"Profile photo").frame(width:avatarSize,height:avatarSize).clipShape(Circle())
+                            } else {Image("Record2ProfileAvatar").resizable().scaledToFit().frame(width:avatarSize,height:avatarSize)}
+                        }.frame(width:ringSize,height:ringSize)
+                    }.buttonStyle(.plain).accessibilityLabel("Edit profile").accessibilityValue("Profile completion \(profile.completion) percent").padding(.top,compact ? 10 : 14).padding(.bottom,10)
                 }.padding(.horizontal,20).foregroundStyle(.white).background(MosaicTheme.dark)
                 VStack(alignment:.leading,spacing:0) {
-                    Text(profile.completion == 100 ? "Your profile" : "Complete your profile").font(MosaicFont.page).padding(.top,20).padding(.bottom,12)
+                    Text(profile.completion == 100 ? "Your profile" : "Complete your profile").font(MosaicFont.page).padding(.top,compact ? 12 : 20).padding(.bottom,compact ? 8 : 12)
                     NavigationLink {EditProfileView(profile:profile)} label:{
                         HStack(spacing:12) {
                             Image("HiFiProfileUser").resizable().scaledToFit().frame(width:22,height:22).frame(width:48,height:48).background(.white.opacity(0.65),in:RoundedRectangle(cornerRadius:16))
                             VStack(alignment:.leading,spacing:5) {Text("Add personal details").font(MosaicFont.label);Text("Photo, bio and basic info").font(MosaicFont.meta)}
                             Spacer(minLength:0)
                             Text(profile.completion == 100 ? "Edit" : "Complete").font(MosaicFont.meta).foregroundStyle(.white).padding(.horizontal,9).padding(.vertical,7).background(MosaicTheme.dark,in:Capsule())
-                        }.padding(12).background(MosaicTheme.yellow,in:RoundedRectangle(cornerRadius:24))
-                    }.buttonStyle(.plain).accessibilityIdentifier("editProfileLink").padding(.bottom,20)
-                    VStack(spacing:8) {
+                        }.padding(.horizontal,12).padding(.vertical,14).background(MosaicTheme.yellow,in:RoundedRectangle(cornerRadius:20))
+                    }.buttonStyle(.plain).accessibilityIdentifier("editProfileLink").padding(.bottom,compact ? 12 : 20)
+                    VStack(spacing:compact ? 6 : 8) {
                         profileLink("Record overview",asset:"HiFiChart",count:store.archive.notes.count) {OverviewView(capture:capture,browse:browse)}
                         profileLink("Tag management",asset:"HiFiTag",count:store.archive.allTags.count) {TagManagementView(capture:capture)}
                         profileLink("Recently deleted",asset:"HiFiTrash") {TrashView()}
                         profileLink("Data and privacy",asset:"HiFiShield") {DataPrivacyView()}
                     }
-                }.padding(.horizontal,20).padding(.bottom,32).frame(maxWidth:.infinity).background(.white,in:UnevenRoundedRectangle(topLeadingRadius:32,topTrailingRadius:32))
+                }.padding(.horizontal,20).padding(.bottom,8).frame(maxWidth:.infinity).background(.white,in:UnevenRoundedRectangle(topLeadingRadius:30,topTrailingRadius:30))
             }.background(MosaicTheme.dark).frame(maxWidth:440).frame(maxWidth:.infinity)
-        }.contentMargins(.bottom,110,for:.scrollContent).toolbar(.hidden,for:.navigationBar)
+        }.contentMargins(.bottom,94,for:.scrollContent).scrollBounceBehavior(.basedOnSize).toolbar(.hidden,for:.navigationBar)
             .background(.white,ignoresSafeAreaEdges:[]).background(MosaicTheme.dark.ignoresSafeArea(edges:.top))
             .preference(key:MosaicDarkHeaderKey.self,value:1)
+        }
     }
     private func profileLink<Content:View>(_ title:String,asset:String,count:Int?=nil,@ViewBuilder destination:()->Content)->some View {
         NavigationLink(destination:destination) {
