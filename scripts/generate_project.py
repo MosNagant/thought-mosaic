@@ -92,8 +92,9 @@ for name in names:
     settings = dict(PRODUCT_NAME='$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER='com.mosnagant.' + name.lower(),
                     SWIFT_VERSION='5.0', IPHONEOS_DEPLOYMENT_TARGET='17.0', TARGETED_DEVICE_FAMILY='1,2',
                     CODE_SIGN_STYLE='Automatic', SDKROOT='iphoneos', SUPPORTED_PLATFORMS='iphoneos iphonesimulator',
-                    CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='1.0',
+                    CURRENT_PROJECT_VERSION='5', MARKETING_VERSION='1.2.2',
                     LD_RUNPATH_SEARCH_PATHS=['$(inherited)', '@executable_path/Frameworks'])
+    if name == 'ThoughtMosaic': settings.update(ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon')
     if info.exists(): settings.update(GENERATE_INFOPLIST_FILE='NO', INFOPLIST_FILE=name + '/Info.plist')
     else: settings.update(GENERATE_INFOPLIST_FILE='YES', TEST_TARGET_NAME='ThoughtMosaic')
     if entitlements.exists(): settings.update(CODE_SIGN_ENTITLEMENTS=str(entitlements.relative_to(ROOT)))

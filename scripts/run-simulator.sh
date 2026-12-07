@@ -9,10 +9,11 @@ xcrun simctl list devices available -j > build/devices.json
 MOSAIC_SIMULATOR_ID="${MOSAIC_SIMULATOR_ID:-$(python3 - <<'PY'
 import json
 data = json.load(open('build/devices.json'))
-phones = [d for r, devices in data['devices'].items() if 'iOS' in r for d in devices if d.get('isAvailable') and d['name'].startswith('iPhone')]
+phones = [d for r, devices in data['devices'].items() if 'iOS' in r for d in devices if d.get('isAvailable') and d.get('deviceTypeIdentifier', '').startswith('com.apple.CoreSimulator.SimDeviceType.iPhone-')]
 if not phones:
     raise SystemExit('Install an iOS simulator runtime in Xcode Settings > Components first.')
-phones.sort(key=lambda d: (d['state'] != 'Booted', 'Pro' in d['name'], d['name']))
+# Prefer the primary phone target even when an older Duo simulator is booted.
+phones.sort(key=lambda d: (d.get('deviceTypeIdentifier') != 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro', 'QA' in d['name'], d['state'] != 'Booted', d['name']))
 print(phones[0]['udid'])
 PY
 )}"

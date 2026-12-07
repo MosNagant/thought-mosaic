@@ -38,3 +38,11 @@ test('find combines category, tag, search, favorites and date', () => {
   assert.equal(filterNotes([{...n,isFavorite:false}],f).length,0);
   assert.equal(filterNotes([n],{...f,since:'2026-11-14T00:00:00Z'}).length,0);
 });
+test('recent views use actual lastViewedAt, preserve legacy notes and combine date/star filters',()=>{
+  const now=new Date('2026-12-02T12:00:00').getTime(),base={...newNote(),text:'Viewed',isFavorite:true,createdAt:'2026-12-01T00:00:00'};
+  const legacy={...base,id:'legacy'},old={...base,id:'old',lastViewedAt:'2026-11-20T12:00:00'},earlier={...base,id:'earlier',lastViewedAt:'2026-11-26T00:00:00'},latest={...base,id:'latest',lastViewedAt:'2026-12-02T11:00:00'};
+  const records=[legacy,old,earlier,latest];
+  assert.deepEqual(filterNotes(records,{recentlyViewed:true,now}).map(n=>n.id),['latest','earlier']);
+  assert.deepEqual(filterNotes(records,{recentlyViewed:true,now,favoritesOnly:true,since:'2026-12-02T00:00:00'}),[]);
+  assert.equal(filterNotes(records).length,4);
+});

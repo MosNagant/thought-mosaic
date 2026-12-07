@@ -8,7 +8,7 @@ struct ThoughtMosaicApp: App {
         WindowGroup {
             RootView().environmentObject(store)
                 .tint(MosaicTheme.action)
-                .preferredColorScheme(.light)
+                .environment(\.colorScheme,.light)
                 .environment(\.locale, Locale(identifier: "en_US"))
                 .font(MosaicFont.body)
                 .foregroundStyle(MosaicTheme.ink)
@@ -24,6 +24,8 @@ struct CaptureSession: Identifiable {
     var entry: CaptureEntry = .direct
 }
 
+private enum HomeRoute: Hashable { case record(UUID), recent, trends }
+
 struct RootView: View {
     @EnvironmentObject private var store: MosaicStore
     @Environment(\.scenePhase) private var scenePhase
@@ -31,19 +33,28 @@ struct RootView: View {
     @State private var session: CaptureSession?
     @State private var launched = false
     @State private var savedToast = false
+    @State private var darkHeader = true
     @State private var chromeHidden = false
     @State private var overviewOpen = false
-    @State private var overviewSheetOpen = false
-    @State private var pendingOverviewDrawer = false
-    @State private var pendingOverviewCapture: CaptureSession?
+    @State private var homePath: [HomeRoute] = []
     @State private var editingSavedRecord = false
     @State private var recordNavigationID = UUID()
     @State private var selectedTab: WorkspaceTab = .record
     var body: some View {
-        VStack(spacing:0) {
+        ZStack(alignment:.bottom) {
           ZStack {
             switch selectedTab {
-            case .record: NavigationStack { RecordHomeView(capture:open, showOverview:{ overviewSheetOpen = true }) }.id(recordNavigationID)
+            case .record:
+                NavigationStack(path:$homePath) {
+                    RecordHomeView(capture:open,showOverview:{overviewOpen=true})
+                        .navigationDestination(for:HomeRoute.self) { route in
+                            switch route {
+                            case .record(let id): MosaicNoteDetailView(noteID:id,capture:open)
+                            case .recent: RecentRecordsView(capture:open)
+                            case .trends: OverviewView(capture:open,browse:{selectedTab=$0})
+                            }
+                        }
+                }.id(recordNavigationID)
             case .find: NavigationStack { LibraryView(capture:open) }
             case .boards: NavigationStack { BoardsView(capture:open,openProfile:{selectedTab = .profile}) }
             case .profile: NavigationStack { ProfileView(capture:open, browse:{ selectedTab = $0 }) }
@@ -53,26 +64,29 @@ struct RootView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .onPreferenceChange(WireframeChromeHiddenKey.self) { chromeHidden = $0 }
+        .onPreferenceChange(MosaicDarkHeaderKey.self) { darkHeader = $0 == 1 || $0 == 3 }
+        .preferredColorScheme(darkHeader && !overviewOpen ? .dark : .light)
         .alert("Notice", isPresented: Binding(get: { store.message != nil && session == nil }, set: { if !$0 { store.message = nil } })) { Button("OK") { store.message = nil } } message: { Text(store.message ?? "") }
-        .overlay(alignment:.bottom) { if savedToast { Text("Saved successfully").font(MosaicFont.label).padding(.horizontal,24).padding(.vertical,14).background(MosaicTheme.ink,in:Capsule()).foregroundStyle(.white).padding(.bottom,112).accessibilityIdentifier("savedToast") } }
-        .accessibilityHidden(overviewOpen)
-        .overlay { HomeOverviewDrawer(isPresented: $overviewOpen, capture: open, browse: { selectedTab = $0 }, compare: { overviewOpen = false; overviewSheetOpen = true }) }
-        .sheet(isPresented: $overviewSheetOpen, onDismiss: {
-            if let pending = pendingOverviewCapture {
-                pendingOverviewCapture = nil
-                open(note: pending.note, entry: pending.entry)
-            } else if pendingOverviewDrawer {
-                pendingOverviewDrawer = false
-                overviewOpen = true
+        .accessibilityHidden(overviewOpen || savedToast)
+        .overlay {
+            if savedToast {
+                ZStack {
+                    Color.black.opacity(0.32).ignoresSafeArea()
+                    VStack(spacing:14) {
+                        Image(systemName:"checkmark.circle.fill").font(.system(size:34)).foregroundStyle(MosaicTheme.action)
+                        Text("Record saved").font(MosaicFont.panel)
+                        Text(editingSavedRecord ? "Your changes have been saved." : "View your record in Find.").font(MosaicFont.body).multilineTextAlignment(.center)
+                        Button("Done") {savedToast=false;resumePendingEntry()}.buttonStyle(MosaicButtonStyle(primary:true)).accessibilityIdentifier("saveConfirmationDone")
+                    }.padding(24).frame(maxWidth:312).background(.white,in:RoundedRectangle(cornerRadius:24))
+                        .accessibilityElement(children:.contain).accessibilityAddTraits(.isModal).accessibilityIdentifier("savedToast")
+                }
             }
-        }) {
-            HomeOverviewSheet(capture: open, browse: { tab in overviewSheetOpen = false; selectedTab = tab }, compare: {
-                pendingOverviewDrawer = true
-                overviewSheetOpen = false
-            })
+        }
+        .overlay {
+            HomeOverviewDrawer(isPresented:$overviewOpen,browse:{selectedTab=$0},openRecord:{homePath.append(.record($0))},showRecent:{homePath.append(.recent)},showTrends:{homePath.append(.trends)})
         }
         .fullScreenCover(item: $session, onDismiss: resumePendingEntry) { value in
-            CaptureView(note: value.note, entry: value.entry)
+            CaptureView(note: value.note, entry: value.entry).preferredColorScheme(.light)
         }
         .task {
             guard !launched else { return }
@@ -98,17 +112,11 @@ struct RootView: View {
 
     private func route(_ entry: CaptureEntry) {
         launched = true
-        if session != nil { store.requestedEntry = entry }
+        if session != nil || savedToast { store.requestedEntry = entry }
         else { open(note: store.archive.draft ?? MosaicNote(), entry: entry) }
     }
 
     private func open(note: MosaicNote, entry: CaptureEntry) {
-        if overviewSheetOpen {
-            pendingOverviewDrawer = false
-            pendingOverviewCapture = CaptureSession(note: note, entry: entry)
-            overviewSheetOpen = false
-            return
-        }
         overviewOpen = false
         editingSavedRecord = store.archive.notes.contains { $0.id == note.id }
         let draft = store.archive.allDrafts.first { $0.id == note.id }
@@ -117,9 +125,9 @@ struct RootView: View {
     private func resumePendingEntry() {
         if store.savedSuccessfully {
             store.savedSuccessfully = false
-            if !editingSavedRecord { selectedTab = .record; recordNavigationID = UUID() }
+            if !editingSavedRecord { selectedTab = .record; homePath=[]; recordNavigationID = UUID() }
             savedToast = true
-            Task { try? await Task.sleep(for:.seconds(3)); savedToast = false }
+            return
         }
 
         guard let entry = store.requestedEntry else { return }

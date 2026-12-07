@@ -6,7 +6,56 @@ import UniformTypeIdentifiers
 
 extension MosaicTextStyle {
     var label: String { switch self { case .body: "Body"; case .heading: "Heading"; case .quote: "Quote"; case .code: "Code" } }
-    var font: Font { switch self { case .body: .body; case .heading: .title2; case .quote: .body.italic(); case .code: .system(.body, design: .monospaced) } }
+    var font: Font { switch self { case .body: MosaicFont.body; case .heading: MosaicFont.title; case .quote: MosaicFont.body.italic(); case .code: .system(.body, design: .monospaced) } }
+}
+
+/// A native text view grows for a short note, then scrolls its caret for long notes.
+/// Updating only changed text preserves the selection and IME composition while typing.
+struct RecordTextEditor: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var focused: Bool
+    var style: MosaicTextStyle
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.textColor = UIColor(MosaicTheme.ink)
+        view.tintColor = view.textColor
+        view.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
+        view.textContainer.lineFragmentPadding = 0
+        view.isScrollEnabled = false
+        view.adjustsFontForContentSizeCategory = true
+        view.accessibilityIdentifier = "thoughtText"
+        view.accessibilityLabel = "Record text"
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+        if view.text != text && view.markedTextRange == nil { view.text = text }
+        let size: CGFloat = style == .heading ? 24 : 17
+        let base = style == .code ? UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            : UIFont(name: "NotoSansSC-Thin_" + (style == .heading ? "Bold" : "Regular"), size: size) ?? .systemFont(ofSize: size)
+        let font = UIFontMetrics(forTextStyle: style == .heading ? .title2 : .body).scaledFont(for: base)
+        if view.font != font { view.font = font }
+        if focused && !view.isFirstResponder && view.window != nil { view.becomeFirstResponder() }
+        else if !focused && view.isFirstResponder { view.resignFirstResponder() }
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        uiView.isScrollEnabled = height > 320
+        return CGSize(width: width, height: min(320, max(80, height)))
+    }
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: RecordTextEditor
+        init(_ parent: RecordTextEditor) { self.parent = parent }
+        func textViewDidChange(_ textView: UITextView) { parent.text = textView.text }
+        func textViewDidBeginEditing(_ textView: UITextView) { parent.focused = true }
+        func textViewDidEndEditing(_ textView: UITextView) { parent.focused = false }
+    }
 }
 
 struct StructuredNoteEditor: View {
@@ -39,7 +88,7 @@ struct StructuredNoteEditor: View {
                             }
                         }
                     }
-                }
+                }.accessibilityIdentifier("noteTable")
                 HStack {
                     Button("Add row") { note.table?.append(Array(repeating: "", count: table[0].count)) }.disabled(table.count >= 30)
                     Button("Add column") { note.table = table.map { $0 + [""] } }.disabled(table[0].count >= 6)
@@ -68,6 +117,69 @@ struct StructuredNoteContent: View {
 
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+struct InsertTableSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected = TableSize(rows: 3, columns: 3)
+    let insert: (Int, Int) -> Void
+
+    private struct TableSize: Hashable {
+        let rows: Int
+        let columns: Int
+        var label: String { "\(rows) × \(columns)" }
+    }
+    private let sizes = [TableSize(rows: 2, columns: 2), TableSize(rows: 3, columns: 3), TableSize(rows: 3, columns: 4)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Insert table").font(MosaicFont.panel)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image("HiFiEditorTagClose").frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel("Close table picker")
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Choose a table size.").font(MosaicFont.label).foregroundStyle(MosaicTheme.muted)
+                    HStack(spacing: 10) {
+                        ForEach(sizes, id: \.self) { size in
+                            Button { selected = size } label: {
+                                Text(size.label).font(MosaicFont.label).frame(maxWidth: .infinity, minHeight: 42)
+                                    .background(selected == size ? MosaicTheme.material : MosaicTheme.canvas, in: Capsule())
+                                    .overlay(Capsule().stroke(selected == size ? MosaicTheme.secondary : MosaicTheme.line))
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityIdentifier("tableSize-\(size.rows)-\(size.columns)")
+                                .accessibilityAddTraits(selected == size ? .isSelected : [])
+                        }
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(0..<selected.rows, id: \.self) { row in
+                            HStack(spacing: 0) {
+                                ForEach(0..<selected.columns, id: \.self) { _ in
+                                    Rectangle().fill(row == 0 ? MosaicTheme.subtle : MosaicTheme.canvas)
+                                        .frame(maxWidth: .infinity).frame(height: 50)
+                                        .overlay(Rectangle().stroke(MosaicTheme.line, lineWidth: 1))
+                                }
+                            }
+                        }
+                    }.padding(.horizontal, 24).padding(.vertical, 8)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Table preview, \(selected.rows) rows and \(selected.columns) columns")
+                }
+            }.scrollBounceBehavior(.basedOnSize).accessibilityIdentifier("tablePickerScroll")
+            HStack(spacing: 12) {
+                Button("Cancel") { dismiss() }.buttonStyle(MosaicButtonStyle())
+                Button("Insert table") { insert(selected.rows, selected.columns); dismiss() }
+                    .buttonStyle(MosaicButtonStyle(primary: true)).accessibilityIdentifier("confirmInsertTable")
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 12)
+        .background(MosaicTheme.canvas).foregroundStyle(MosaicTheme.ink)
+        .presentationDetents([.height(420), .large]).presentationDragIndicator(.visible)
+        .presentationCornerRadius(24)
+    }
 }
 
 struct SketchSheet: View {

@@ -5,53 +5,65 @@ import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @EnvironmentObject private var store: MosaicStore
-    let capture: (MosaicNote, CaptureEntry) -> Void
-    let browse: (WorkspaceTab) -> Void
-    private var profile: MosaicProfile { store.archive.profile ?? MosaicProfile() }
+    let capture:(MosaicNote,CaptureEntry)->Void
+    let browse:(WorkspaceTab)->Void
+    private var profile:MosaicProfile {store.archive.profile ?? MosaicProfile()}
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Thoughtmosaic").font(MosaicFont.label)
-                    Spacer()
-                    Image("Wf2001562IconCoin"); Text("120").font(MosaicFont.meta)
-                    NavigationLink { DataPrivacyView() } label: { Image("ProfileIconSettings").frame(width:44,height:44) }.accessibilityLabel("Settings")
-                }.frame(height:38)
-                VStack(spacing: 6) {
-                    Text(profile.name).font(MosaicFont.page)
-                    Text(profile.handle.isEmpty ? "@mosaic" : "@" + profile.handle).font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)
-                    NavigationLink { EditProfileView(profile:profile) } label: {
+            VStack(spacing:0) {
+                VStack(spacing:0) {
+                    HStack {
+                        Text("Thoughtmosaic").font(MosaicFont.label)
+                        Spacer()
+                        Image("HiFiCoin").resizable().scaledToFit().frame(width:16,height:16)
+                        Text("120").font(MosaicFont.meta)
+                        NavigationLink {DataPrivacyView()} label:{Image("HiFiSettings").resizable().scaledToFit().frame(width:22,height:22).frame(width:40,height:44)}.accessibilityLabel("Settings")
+                    }.padding(.top,4)
+                    Text(profile.name).mosaicTypography(.pageTitle).multilineTextAlignment(.center).padding(.top,12)
+                    Text(profile.handle.isEmpty ? "@mosaic" : "@"+profile.handle).font(MosaicFont.meta).foregroundStyle(.white.opacity(0.8)).padding(.top,4)
+                    NavigationLink {EditProfileView(profile:profile)} label:{
                         ZStack {
-                            Circle().stroke(MosaicTheme.line,lineWidth:6)
-                            Circle().trim(from:0,to:CGFloat(profile.completion)/100).stroke(MosaicTheme.ink,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
-                            if let avatar=profile.avatar, let url=store.repository.mediaURL(for:avatar) { AttachmentImage(url:url,label:"Profile photo").frame(width:116,height:116).clipShape(Circle()) }
-                            else { Image("Wf2001562AvatarPlaceholder") }
-                            Text("\(profile.completion)%").font(MosaicFont.meta).padding(.horizontal,10).padding(.vertical,3).background(MosaicTheme.material,in:Capsule()).offset(y:62)
-                        }.frame(width:124,height:124).padding(.top,14)
-                    }.buttonStyle(.plain)
-                }.frame(maxWidth:.infinity).padding(.top,12)
-                Text("Complete your profile").font(MosaicFont.page).padding(.top,34).padding(.bottom,12)
-                NavigationLink { EditProfileView(profile:profile) } label: {
-                    HStack(spacing:12) {
-                        Image("ProfileIconUser1").frame(width:48,height:48).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16))
-                        VStack(alignment:.leading,spacing:5) { Text("Add personal details").font(MosaicFont.label);Text("Photo, bio and basic info").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted) }
-                        Spacer(minLength:0)
-                        Text("Complete").font(MosaicFont.meta).foregroundStyle(.white).padding(.horizontal,9).padding(.vertical,7).background(MosaicTheme.ink,in:Capsule())
-                    }.padding(12).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:24))
-                }.buttonStyle(.plain).accessibilityIdentifier("editProfileLink").padding(.bottom,20)
-                VStack(spacing:4) {
-                    profileLink("Record overview",asset:"ProfileIconChart",count:store.archive.notes.count) { OverviewView(capture:capture, browse:browse) }
-                    profileLink("Tag management",asset:"ProfileIconTag",count:store.archive.allTags.count) { TagManagementView(capture:capture) }
-                    profileLink("Recently deleted",asset:"ProfileIconTrash") { TrashView() }
-                    profileLink("Data and privacy",asset:"ProfileIconShield") { DataPrivacyView() }
-                }
-            }.padding(.horizontal,20).padding(.top,8).padding(.bottom,24).frame(maxWidth:440).frame(maxWidth:.infinity)
-        }.toolbar(.hidden,for:.navigationBar).background(MosaicTheme.canvas)
+                            Circle().stroke(.white.opacity(0.25),lineWidth:6)
+                            Circle().trim(from:0,to:CGFloat(profile.completion)/100).stroke(MosaicTheme.blue,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+                            if let avatar=profile.avatar,let url=store.repository.mediaURL(for:avatar) {
+                                AttachmentImage(url:url,label:"Profile photo").frame(width:116,height:116).clipShape(Circle())
+                            } else {Image("HiFiProfileAvatar").resizable().scaledToFit().frame(width:116,height:116)}
+                            Text("\(profile.completion)%").font(MosaicFont.meta).foregroundStyle(MosaicTheme.dark).padding(.horizontal,12).frame(height:24).background(MosaicTheme.blue,in:Capsule()).offset(y:62)
+                        }.frame(width:124,height:124)
+                    }.buttonStyle(.plain).accessibilityLabel("Edit profile").accessibilityValue("Profile completion \(profile.completion) percent").padding(.top,20).padding(.bottom,18)
+                }.padding(.horizontal,20).foregroundStyle(.white).background(MosaicTheme.dark)
+                VStack(alignment:.leading,spacing:0) {
+                    Text(profile.completion == 100 ? "Your profile" : "Complete your profile").font(MosaicFont.page).padding(.top,20).padding(.bottom,12)
+                    NavigationLink {EditProfileView(profile:profile)} label:{
+                        HStack(spacing:12) {
+                            Image("HiFiProfileUser").resizable().scaledToFit().frame(width:22,height:22).frame(width:48,height:48).background(.white.opacity(0.65),in:RoundedRectangle(cornerRadius:16))
+                            VStack(alignment:.leading,spacing:5) {Text("Add personal details").font(MosaicFont.label);Text("Photo, bio and basic info").font(MosaicFont.meta)}
+                            Spacer(minLength:0)
+                            Text(profile.completion == 100 ? "Edit" : "Complete").font(MosaicFont.meta).foregroundStyle(.white).padding(.horizontal,9).padding(.vertical,7).background(MosaicTheme.dark,in:Capsule())
+                        }.padding(12).background(MosaicTheme.yellow,in:RoundedRectangle(cornerRadius:24))
+                    }.buttonStyle(.plain).accessibilityIdentifier("editProfileLink").padding(.bottom,20)
+                    VStack(spacing:8) {
+                        profileLink("Record overview",asset:"HiFiChart",count:store.archive.notes.count) {OverviewView(capture:capture,browse:browse)}
+                        profileLink("Tag management",asset:"HiFiTag",count:store.archive.allTags.count) {TagManagementView(capture:capture)}
+                        profileLink("Recently deleted",asset:"HiFiTrash") {TrashView()}
+                        profileLink("Data and privacy",asset:"HiFiShield") {DataPrivacyView()}
+                    }
+                }.padding(.horizontal,20).padding(.bottom,32).frame(maxWidth:.infinity).background(.white,in:UnevenRoundedRectangle(topLeadingRadius:32,topTrailingRadius:32))
+            }.background(MosaicTheme.dark).frame(maxWidth:440).frame(maxWidth:.infinity)
+        }.contentMargins(.bottom,110,for:.scrollContent).toolbar(.hidden,for:.navigationBar)
+            .background(.white,ignoresSafeAreaEdges:[]).background(MosaicTheme.dark.ignoresSafeArea(edges:.top))
+            .preference(key:MosaicDarkHeaderKey.self,value:1)
     }
-    private func profileLink<Content: View>(_ title:String,asset:String,count:Int?=nil,@ViewBuilder destination:()->Content)->some View {
+    private func profileLink<Content:View>(_ title:String,asset:String,count:Int?=nil,@ViewBuilder destination:()->Content)->some View {
         NavigationLink(destination:destination) {
-            HStack(spacing:14) { Image(asset);Text(title).font(MosaicFont.label);Spacer();if let count {Text("\(count)").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)};Image("ProfileIconNext1") }
-                .padding(.horizontal,14).frame(height:40).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:20))
+            HStack(spacing:14) {
+                Image(asset).resizable().scaledToFit().frame(width:20,height:20)
+                Text(title).font(MosaicFont.label)
+                Spacer()
+                if let count {Text("\(count)").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)}
+                Image("HiFiNext").resizable().scaledToFit().frame(width:18,height:18)
+            }.padding(.horizontal,14).frame(height:48).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:12))
+                .overlay(RoundedRectangle(cornerRadius:12).stroke(MosaicTheme.line,lineWidth:1))
         }.buttonStyle(.plain).accessibilityLabel(title)
     }
 }
@@ -59,94 +71,180 @@ private extension MosaicProfile {
     var completion: Int { (name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0 : 30) + (handle.isEmpty ? 0 : 30) + (bio.isEmpty ? 0 : 20) + (avatar == nil ? 0 : 20) }
 }
 struct EditProfileView: View {
-    @EnvironmentObject private var store: MosaicStore
+    @EnvironmentObject private var store:MosaicStore
     @Environment(\.dismiss) private var dismiss
-    @State var profile: MosaicProfile
-    @State private var photo: PhotosPickerItem?
-    @State private var importing = false
-    var body: some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:18) {
+    @State var profile:MosaicProfile
+    @State private var photo:PhotosPickerItem?
+    @State private var importing=false
+    private var canSave:Bool {!importing && !profile.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
+    var body:some View {
+        let avatarURL = profile.avatar.flatMap { store.repository.mediaURL(for: $0) }
+        return ScrollView {
+            VStack(spacing:0) {
                 VStack(spacing:12) {
-                    ZStack {
-                        Circle().fill(MosaicTheme.material).frame(width:112,height:112)
-                        if let avatar=profile.avatar,let url=store.repository.mediaURL(for:avatar) {AttachmentImage(url:url,label:"Profile photo").frame(width:112,height:112).clipShape(Circle())}
-                        else {Image("Wf2001612AvatarPlaceholder")}
-                    }
-                    PhotosPicker("Change photo",selection:$photo,matching:.images).font(MosaicFont.label)
+                    PhotosPicker(selection:$photo,matching:.images) {
+                        ZStack(alignment:.bottomTrailing) {
+                            Group {
+                                if let url = avatarURL {AttachmentImage(url:url,label:"Profile photo")}
+                                else {Image("HiFiProfileAvatar").resizable().scaledToFit()}
+                            }.frame(width:112,height:112).clipShape(Circle())
+                            Image(systemName:"camera").font(.system(size:17,weight:.semibold)).foregroundStyle(MosaicTheme.dark).frame(width:32,height:32).background(MosaicTheme.yellow,in:Circle()).offset(x:5,y:-2)
+                        }
+                    }.accessibilityLabel("Change photo")
+                    PhotosPicker("Change photo",selection:$photo,matching:.images).font(MosaicFont.label).foregroundStyle(.white)
                     if profile.avatar != nil {Button("Remove photo",role:.destructive) {profile.avatar=nil}.font(MosaicFont.meta)}
-                }.frame(maxWidth:.infinity).padding(.bottom,8)
-                profileField("Name",placeholder:"Your name",text:$profile.name).accessibilityIdentifier("profileName")
-                profileField("Account ID",placeholder:"liuluyao",text:$profile.handle)
-                VStack(alignment:.leading,spacing:8) { Text("Bio").font(MosaicFont.label);TextField("Write a little about yourself...",text:$profile.bio,axis:.vertical).lineLimit(3...5).padding(12).frame(minHeight:100,alignment:.top).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:12)).onChange(of:profile.bio) {_,v in profile.bio=String(v.prefix(100))};Text("\(profile.bio.count)/100").font(MosaicFont.meta).frame(maxWidth:.infinity,alignment:.trailing) }
-                HStack {Text("Profile completion");Spacer();Text("\(profile.completion)%")}.font(MosaicFont.label)
-                Button("Save changes") {profile.name=String(profile.name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80));if store.update({$0.profile=profile}) {dismiss()}}.buttonStyle(MosaicButtonStyle(primary:true)).disabled(importing || profile.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).accessibilityIdentifier("saveProfile")
-            }.padding(.horizontal,20).padding(.bottom,30).frame(maxWidth:402).frame(maxWidth:.infinity)
-        }.background(.white).wireframePage("Edit profile")
-            .onChange(of: photo) { _, value in guard let value else { return }; importing = true; Task { @MainActor in defer { importing = false; photo = nil }; do { guard let data = try await value.loadTransferable(type: Data.self), let image = UIImage(data: data) else { throw MosaicError.invalidAttachment }; profile.avatar = try store.importImage(image) } catch { store.message = error.localizedDescription } } }
+                }.padding(.top,20).padding(.bottom,18).frame(maxWidth:.infinity).background(MosaicTheme.dark)
+                VStack(alignment:.leading,spacing:18) {
+                    profileField("Name",placeholder:"Your name",text:$profile.name).accessibilityIdentifier("profileName")
+                    profileField("Account ID",placeholder:"liuluyao",text:$profile.handle)
+                    VStack(alignment:.leading,spacing:8) {
+                        Text("Bio").font(MosaicFont.label)
+                        VStack {
+                            TextField("Write a little about yourself...",text:$profile.bio,axis:.vertical).lineLimit(3...5).onChange(of:profile.bio) {_,v in profile.bio=String(v.prefix(100))}
+                            Text("\(profile.bio.count)/100").font(MosaicFont.meta).frame(maxWidth:.infinity,alignment:.trailing)
+                        }.padding(12).frame(minHeight:100,alignment:.top).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(MosaicTheme.line,lineWidth:1))
+                    }
+                    Text("Complete your profile").font(MosaicFont.label).padding(.top,24)
+                    HStack(spacing:16) {ProgressView(value:Double(profile.completion),total:100).tint(MosaicTheme.blue);Text("\(profile.completion)%").font(MosaicFont.meta)}.padding(.horizontal,12)
+                    Button("Save changes",action:save).buttonStyle(MosaicButtonStyle(primary:true)).disabled(!canSave).accessibilityIdentifier("saveProfile").padding(.top,32)
+                }.padding(20).frame(maxWidth:.infinity).background(.white,in:UnevenRoundedRectangle(topLeadingRadius:32,topTrailingRadius:32))
+            }.background(MosaicTheme.dark).frame(maxWidth:440).frame(maxWidth:.infinity)
+        }.scrollDismissesKeyboard(.interactively).background(.white).highFidelityPage("Edit profile",trailingTitle:"Save",trailingAction:{if canSave {save()}})
+            .onChange(of:photo) {_,value in
+                guard let value else {return};importing=true
+                Task {@MainActor in
+                    defer {importing=false;photo=nil}
+                    do {guard let data=try await value.loadTransferable(type:Data.self),let image=UIImage(data:data) else {throw MosaicError.invalidAttachment};profile.avatar=try store.importImage(image)}
+                    catch {store.message=error.localizedDescription}
+                }
+            }
     }
-    private func profileField(_ title:String,placeholder:String,text:Binding<String>) -> some View {VStack(alignment:.leading,spacing:8) {Text(title).font(MosaicFont.label);TextField(placeholder,text:text).textInputAutocapitalization(title == "Account ID" ? .never : .words).padding(.horizontal,12).frame(height:44).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:12))}}
-
+    private func save() {
+        profile.name=String(profile.name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80))
+        if store.update({$0.profile=profile}) {dismiss()}
+    }
+    private func profileField(_ title:String,placeholder:String,text:Binding<String>)->some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(title).font(MosaicFont.label)
+            TextField(placeholder,text:text).textInputAutocapitalization(title == "Account ID" ? .never : .words)
+                .padding(.horizontal,12).frame(height:44).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:12))
+                .overlay(RoundedRectangle(cornerRadius:12).stroke(MosaicTheme.line,lineWidth:1))
+        }
+    }
 }
 
 struct OverviewView: View {
-    @EnvironmentObject private var store: MosaicStore
-    @State private var boards = false
-    let capture: (MosaicNote, CaptureEntry) -> Void
-    var onClose: (() -> Void)? = nil
-    let browse: (WorkspaceTab) -> Void
-    var showsHeader = true
-    var compare: (() -> Void)? = nil
-    private let calendar = Calendar.current
-    private var monthly: [(date: Date, count: Int)] {
-        let now = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
-        let dates = boards ? store.archive.visibleBoards.map(\.createdAt) : store.archive.notes.map(\.createdAt)
-        return (-5...0).map { offset in let month = calendar.date(byAdding: .month, value: offset, to: now)!; return (month, dates.filter { calendar.isDate($0, equalTo: month, toGranularity: .month) }.count) }
+    @EnvironmentObject private var store:MosaicStore
+    @State private var boards=false
+    let capture:(MosaicNote,CaptureEntry)->Void
+    var onClose:(()->Void)?=nil
+    let browse:(WorkspaceTab)->Void
+    var showsHeader=true
+    var compare:(()->Void)?=nil
+    private let calendar=Calendar.current
+    private var monthly:[(date:Date,count:Int)] {
+        let now=calendar.date(from:calendar.dateComponents([.year,.month],from:.now))!
+        let dates=boards ? store.archive.visibleBoards.map(\.createdAt) : store.archive.notes.map(\.createdAt)
+        return (-5...0).map {offset in let month=calendar.date(byAdding:.month,value:offset,to:now)!;return (month,dates.filter {calendar.isDate($0,equalTo:month,toGranularity:.month)}.count)}
     }
-    var body: some View {
-        if showsHeader {
-            content.wireframePage("Record overview", onClose: onClose).background(MosaicTheme.canvas)
-        } else { content.background(MosaicTheme.canvas) }
+    var body:some View {
+        if showsHeader {content.highFidelityPage("Record overview",subtitle:"Look back on your inspiration")}
+        else {content}
     }
-    private var content: some View {
+    private var content:some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if let compare {
-                    Button("Try bottom sheet", action:compare).font(MosaicFont.meta)
-                        .frame(minHeight:44).accessibilityIdentifier("tryBottomOverview")
-                }
-                HStack { stat("Record", count: store.archive.notes.count, selected: !boards) { boards = false }; stat("Boards", count: store.archive.visibleBoards.count, selected: boards) { boards = true } }
-                VStack(alignment: .leading) {
-                    Text(boards ? "New boards by month" : "Monthly record trend").font(.headline); Text("Last six months").font(.caption).foregroundStyle(.secondary)
-                    Chart(Array(monthly.enumerated()), id: \.offset) { _, item in BarMark(x: .value("Month", item.date, unit: .month), y: .value("Count", item.count)).foregroundStyle(MosaicTheme.secondary) }.frame(height: 180).chartXAxis { AxisMarks(values: .stride(by: .month)) { AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
-                }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
-                if boards {
-                    VStack(alignment: .leading, spacing: 14) { Text("Items across boards").font(.headline); ForEach(store.archive.visibleBoards) { board in HStack { Text(board.title).lineLimit(1); Spacer(); Text("\(board.cards.filter { c in store.archive.notes.contains { $0.id == c.noteID } }.count)").monospacedDigit() } }; if store.archive.visibleBoards.isEmpty { Text("No boards yet").foregroundStyle(.secondary) } }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
-                    Button("View my boards") { browse(.boards) }.buttonStyle(MosaicButtonStyle())
-                } else {
-                    activity
-                    Button("View all records") { browse(.find) }.buttonStyle(MosaicButtonStyle())
-                }
-            }.padding(20)
-        }
+            VStack(spacing:0) {
+                if let compare {Button("Try bottom sheet",action:compare).accessibilityIdentifier("tryBottomOverview")}
+                ZStack(alignment:.topLeading) {
+                    Button {boards.toggle()} label:{
+                        VStack(alignment:.leading,spacing:0) {
+                            Text(boards ? "Records" : "Boards").font(MosaicFont.page)
+                            Text("\(boards ? store.archive.notes.count : store.archive.visibleBoards.count)").font(MosaicFont.text(28,"Bold",relativeTo:.title))
+                            Text(boards ? "Saved records" : "Inspiration boards").font(MosaicFont.meta)
+                            Spacer(minLength:0)
+                        }.padding(.horizontal,22).padding(.top,10).frame(width:212,height:192,alignment:.topLeading)
+                            .background {Image("HiFiOverviewRear").resizable().frame(width:216,height:196)}
+                    }.buttonStyle(.plain).frame(maxWidth:.infinity,alignment:.trailing)
+                        .accessibilityLabel(boards ? "Show records overview" : "Show boards overview").accessibilityIdentifier("overviewSwitchKind")
+                    VStack(alignment:.leading,spacing:0) {
+                        Text(boards ? "Boards" : "Records").font(MosaicFont.page)
+                        Text("\(boards ? store.archive.visibleBoards.count : store.archive.notes.count)").font(MosaicFont.text(38,"Bold",relativeTo:.largeTitle))
+                        Text(boards ? "Inspiration boards" : "Saved records").font(MosaicFont.label)
+                    }.padding(.horizontal,34).padding(.top,16).frame(maxWidth:.infinity,minHeight:126,alignment:.topLeading).padding(.top,54)
+                        .background(alignment:.top) {Image("HiFiOverviewFront").resizable().frame(height:652).offset(y:54)}
+                        .allowsHitTesting(false)
+                }.frame(height:180).clipped()
+                VStack(alignment:.leading,spacing:18) {
+                    HStack {
+                        Text(boards ? "New boards by month" : "Monthly record trend").font(MosaicFont.page)
+                        Spacer(minLength:4)
+                        Text("Last 6 months").font(MosaicFont.text(12,relativeTo:.caption)).padding(.horizontal,10).frame(height:28).background(MosaicTheme.subtle,in:Capsule())
+                    }
+                    Chart(Array(monthly.enumerated()),id:\.offset) { index,item in
+                        BarMark(x:.value("Month",item.date,unit:.month),y:.value("Count",item.count))
+                            .foregroundStyle(index == 5 ? MosaicTheme.dark : MosaicTheme.palette[index]).cornerRadius(4)
+                    }.frame(height:150).chartYAxis {AxisMarks(position:.leading)}
+                        .chartXAxis {AxisMarks(values:.stride(by:.month)) {AxisValueLabel(format:.dateTime.month(.abbreviated))}}
+                }.padding(16).frame(maxWidth:.infinity).background(.white,in:RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(MosaicTheme.line,lineWidth:1))
+                if boards {boardActivity} else {activity}
+            }.padding(.horizontal,20).padding(.bottom,24).frame(maxWidth:440).frame(maxWidth:.infinity)
+        }.background(alignment:.top) {VStack(spacing:0) {MosaicTheme.dark.frame(height:42);Color.white}}
     }
-    private func stat(_ text: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View { Button(action: action) { VStack(alignment: .leading, spacing: 6) { Text(text).font(.headline); Text("\(count)").font(.largeTitle.bold()) }.frame(maxWidth: .infinity, alignment: .leading).padding(20).frame(height:160).background {Image(selected ? "Wf2001644FrontFolderContinuousBody" : "Wf2001644RearFolderRaisedTab").resizable()}.clipped().contentShape(Rectangle()) }.buttonStyle(.plain) }
-    private var activity: some View {
-        let first = calendar.date(from: calendar.dateComponents([.year,.month], from: .now))!
-        let offset = (calendar.component(.weekday, from: first) + 5) % 7
-        let days = calendar.range(of: .day, in: .month, for: first)!.count
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("Daily recording activity · \(first.formatted(.dateTime.year().month().locale(Locale(identifier:"en_US"))))").font(.headline)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7)) {
-                ForEach(Array(["M","T","W","T","F","S","S"].enumerated()), id: \.offset) { _,day in Text(day).font(.caption) }
-                ForEach(0..<(offset + days), id: \.self) { index in
-                    if index < offset { Color.clear.frame(height: 32) }
-                    else { let date = calendar.date(byAdding: .day, value: index - offset, to: first)!; let count = store.archive.notes.filter { calendar.isDate($0.createdAt, inSameDayAs: date) }.count
-                        Text("\(index-offset+1)").font(.caption).frame(maxWidth: .infinity, minHeight: 32).background(Color.gray.opacity(count == 0 ? 0.08 : min(0.65, 0.15 + Double(count) * 0.12)), in: RoundedRectangle(cornerRadius: 7)).accessibilityLabel("Day \(index-offset+1), \(count) records")
+    private var boardActivity:some View {
+        VStack(alignment:.leading,spacing:16) {
+            HStack {Text("Items across boards").font(MosaicFont.page);Spacer();Text("\(store.archive.visibleBoards.count) boards").font(MosaicFont.meta).padding(.horizontal,12).padding(.vertical,5).background(MosaicTheme.subtle,in:Capsule())}
+            let items=store.archive.visibleBoards
+            if items.count >= 3 {
+                HStack(spacing:8) {
+                    boardTile(items[0],index:0,height:108)
+                    VStack(spacing:8) {boardTile(items[1],index:1,height:50);boardTile(items[2],index:2,height:50)}.frame(maxWidth:.infinity)
+                }
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:8),count:3),spacing:8) {
+                    ForEach(Array(items.dropFirst(3).enumerated()),id:\.element.id) {index,board in boardTile(board,index:index+3,height:74)}
+                }
+            } else {
+                HStack(spacing:8) {ForEach(Array(items.enumerated()),id:\.element.id) {index,board in boardTile(board,index:index,height:96)}}
+            }
+            if store.archive.visibleBoards.isEmpty {Text("No boards yet").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)}
+            Button {browse(.boards)} label:{Label("View my boards",systemImage:"folder").frame(maxWidth:.infinity,alignment:.leading)}.buttonStyle(MosaicButtonStyle())
+        }.padding(16).background(.white,in:RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(MosaicTheme.line,lineWidth:1))
+    }
+    private func boardTile(_ board:MosaicBoard,index:Int,height:CGFloat)->some View {
+        VStack(alignment:.leading,spacing:height<=50 ? 0 : 3) {
+            Text(board.title).font(MosaicFont.text(12,relativeTo:.caption)).lineLimit(height<=50 ? 1 : 2).minimumScaleFactor(0.8)
+            HStack(alignment:.bottom) {
+                Text("\(board.cards.filter { card in store.archive.notes.contains {$0.id == card.noteID}}.count)").font(MosaicFont.text(height<=50 ? 15 : 17,"Bold",relativeTo:.headline))
+                Spacer(minLength:0)
+                Circle().fill(MosaicTheme.palette[index%6]).frame(width:10,height:10)
+            }
+            if height>90 {Spacer(minLength:0)}
+        }.padding(.horizontal,12).padding(.vertical,height<=50 ? 4 : 5).frame(maxWidth:.infinity,minHeight:height,maxHeight:height,alignment:.topLeading).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:18))
+    }
+    private var activity:some View {
+        let first=calendar.date(from:calendar.dateComponents([.year,.month],from:.now))!
+        let offset=(calendar.component(.weekday,from:first)+5)%7
+        let days=calendar.range(of:.day,in:.month,for:first)!.count
+        return VStack(alignment:.leading,spacing:18) {
+            HStack {Text("Daily recording activity").font(MosaicFont.page);Spacer(minLength:4);Text(first.formatted(.dateTime.month(.abbreviated).year().locale(Locale(identifier:"en_US")))).font(MosaicFont.text(12,relativeTo:.caption)).padding(.horizontal,10).padding(.vertical,5).background(MosaicTheme.subtle,in:Capsule())}
+            HStack(alignment:.top,spacing:14) {
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:3),count:7),spacing:3) {
+                    ForEach(Array(["M","T","W","T","F","S","S"].enumerated()),id:\.offset) {_,day in Text(day).font(MosaicFont.meta).frame(height:28)}
+                    ForEach(0..<(offset+days),id:\.self) {index in
+                        if index<offset {Color.clear.frame(height:26)}
+                        else {
+                            let date=calendar.date(byAdding:.day,value:index-offset,to:first)!
+                            let count=store.archive.notes.filter {calendar.isDate($0.createdAt,inSameDayAs:date)}.count
+                            Text("\(index-offset+1)").font(MosaicFont.meta).frame(maxWidth:.infinity,minHeight:26)
+                                .foregroundStyle(count>=3 ? .white : MosaicTheme.ink)
+                                .background([MosaicTheme.material,MosaicTheme.purple,MosaicTheme.blue,MosaicTheme.dark][min(count,3)],in:RoundedRectangle(cornerRadius:5))
+                                .accessibilityLabel("Day \(index-offset+1), \(count) records")
+                        }
                     }
                 }
-            }; Text("Darker means more records").font(.caption2).foregroundStyle(.secondary)
-        }.padding(18).background(MosaicTheme.material, in: RoundedRectangle(cornerRadius: 24))
+                VStack(spacing:6) {Text("Less");ForEach(0..<4,id:\.self) {i in RoundedRectangle(cornerRadius:4).fill([MosaicTheme.material,MosaicTheme.purple,MosaicTheme.blue,MosaicTheme.dark][i]).frame(width:14,height:14)};Text("More")}.font(MosaicFont.text(11,relativeTo:.caption2)).padding(.top,34)
+            }
+            Button {browse(.find)} label:{Label("View all records",systemImage:"square.and.pencil").frame(maxWidth:.infinity,alignment:.leading)}.buttonStyle(MosaicButtonStyle())
+        }.padding(16).background(.white,in:RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(MosaicTheme.line,lineWidth:1))
     }
 }
 
@@ -167,32 +265,73 @@ struct TagManagementView: View {
     private func count(_ tag: String) -> Int { store.archive.records(tag:tag).count }
     var body: some View {
         ScrollView {
-            VStack(alignment:.leading,spacing:16) {
-                HStack(spacing:12) {
-                    tagStat(store.archive.allTags.count,label:"tags",icon:"ProfileIconTag")
-                    tagStat(store.archive.notes.reduce(0) {$0+$1.tags.count},label:"linked records",icon:"Wf2001851IconLayers")
-                }
-                HStack {Image("FindIconSearch1");TextField("Search tags",text:$query)}.padding(.horizontal,14).frame(height:44).background(MosaicTheme.subtle,in:Capsule())
-                HStack {Button("All tags") {mostUsed=false}.font(MosaicFont.label);Button("Most used") {mostUsed=true}.font(MosaicFont.label);Spacer();Button(editMode ? "Done" : "Edit") {if editMode {store.update {archive in for (old,new) in tagDrafts {if !new.trimmingCharacters(in:.whitespaces).isEmpty && old != new {archive.renameTag(old,to:new)}}}} else {tagDrafts=Dictionary(uniqueKeysWithValues:store.archive.allTags.map {($0,$0)})};editMode.toggle()}.font(MosaicFont.label)}
-                if editMode {Text("Edit tag names, reorder or remove tags.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)}
-                ForEach(tags,id:\.self) { tag in
-                    HStack(spacing:10) {
-                        if editMode {Button {var order=store.archive.allTags;if let i=order.firstIndex(of:tag),i>0 {order.swapAt(i,i-1);store.update {$0.customTags=order}}} label:{Image("Wf2001921IconGrip")}.accessibilityLabel("Move \(tag) up")}
-                        Image("ProfileIconTag")
-                        if editMode {TextField("Tag name",text:Binding(get:{tagDrafts[tag] ?? tag},set:{tagDrafts[tag]=$0})).font(MosaicFont.label)} else {Button {linkedTag=tag} label:{Text(tag).font(MosaicFont.label).frame(maxWidth:.infinity,alignment:.leading)}}
-                        Text("\(count(tag))").font(MosaicFont.meta)
-                        if editMode {Button {editing=tag;deleting=true} label:{Image("Wf2001921IconMinus")}.accessibilityLabel("Remove \(tag)")}
-                        else {Image("Wf2001851IconNext")}
-                    }.padding(.horizontal,12).frame(height:45).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:16))
-                        .contextMenu {Button("Rename") {editing=tag;name=tag;prompt=true};Button("View linked records") {linkedTag=tag}}
-                }
-                Button(editMode ? "+ Add tag" : "Show all tags") {if editMode {editing=nil;name="";prompt=true} else {query="";mostUsed=false}}.font(MosaicFont.label).frame(maxWidth:.infinity,minHeight:44).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:16))
-            }.padding(.horizontal,20).padding(.bottom,30).frame(maxWidth:402).frame(maxWidth:.infinity)
-        }.sheet(isPresented: Binding(get: { linkedTag != nil }, set: { if !$0 { linkedTag = nil } }), onDismiss: { if let pendingCapture { self.pendingCapture = nil; capture(pendingCapture.note, pendingCapture.entry) } }) { NavigationStack { List(store.archive.records(tag: linkedTag ?? "")) { note in NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: { value, entry in pendingCapture = CaptureSession(note: value, entry: entry); linkedTag = nil }) } label: { Text(note.title) } }.navigationTitle(linkedTag ?? "Linked records").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { linkedTag = nil } } } } }.wireframePage("Tag management")
-            .alert(editing == nil ? "Tags" : "Rename tag", isPresented: $prompt) { TextField("Tag name", text: $name); Button("Save") { if let value = MosaicNote.normalizedTags([name]).first { store.update { if let editing { $0.renameTag(editing, to: value) } else { $0.customTags = MosaicNote.normalizedTags(($0.customTags ?? []) + [value]) } } } }; Button("Cancel", role: .cancel) {} } message: { Text("Matching tags will merge. Your records are kept.") }
-            .alert("Remove this tag？", isPresented: $deleting) { Button("Remove tag", role: .destructive) { if let editing { store.update { $0.renameTag(editing, to: nil) } } }; Button("Cancel", role: .cancel) {} } message: { Text("Remove this tag from records without deleting their content.") }
+            VStack(spacing:0) {
+                HStack(spacing:20) {
+                    tagStat(store.archive.allTags.count,label:"Tags created",icon:"HiFiTag")
+                    tagStat(store.archive.notes.reduce(0) {$0+$1.tags.count},label:"Linked records",icon:"Wf2001851IconLayers")
+                }.padding(16).frame(maxWidth:.infinity).background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:20)).overlay(RoundedRectangle(cornerRadius:20).stroke(.white.opacity(0.16),lineWidth:1)).padding(.horizontal,20).padding(.top,18).padding(.bottom,12)
+                VStack(alignment:.leading,spacing:16) {
+                    HStack {Image("FindIconSearch1");TextField("Search tags",text:$query)}.padding(.horizontal,14).frame(height:48).background(MosaicTheme.subtle,in:Capsule())
+                    if editMode {
+                        HStack(spacing:12) {
+                            Image(systemName:"pencil.line").font(.system(size:23))
+                            VStack(alignment:.leading,spacing:5) {Text("Edit mode").font(MosaicFont.label);Text("Rename, remove or reorder tags.").font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted)}
+                            Spacer(minLength:0)
+                            Button("Done",action:toggleEditing).font(MosaicFont.label).foregroundStyle(.white).padding(.horizontal,14).frame(height:36).background(MosaicTheme.dark,in:Capsule()).frame(minHeight:44)
+                        }.padding(12).background(MosaicTheme.material,in:RoundedRectangle(cornerRadius:18))
+                    }
+                    HStack {
+                        Button(mostUsed ? "All tags" : "All tags\(editMode ? " (\(tags.count))" : "")") {mostUsed=false}.font(MosaicFont.page)
+                        Spacer()
+                        Button("Most used") {mostUsed.toggle()}.font(MosaicFont.meta).accessibilityAddTraits(mostUsed ? .isSelected : [])
+                    }.padding(.top,8)
+                    ForEach(tags,id:\.self) { tag in
+                        HStack(spacing:8) {
+                            if editMode {
+                                Button {var order=store.archive.allTags;if let i=order.firstIndex(of:tag),i>0 {order.swapAt(i,i-1);store.update {$0.customTags=order}}} label:{Image("Wf2001921IconGrip").frame(width:20,height:36)}.accessibilityLabel("Move \(tag) up")
+                            }
+                            HStack(spacing:8) {
+                                Image("HiFiTag").resizable().scaledToFit().frame(width:18,height:18)
+                                if editMode {TextField("Tag name",text:Binding(get:{tagDrafts[tag] ?? tag},set:{tagDrafts[tag]=$0})).font(MosaicFont.label).accessibilityIdentifier("tag-name-"+tag)}
+                                else {Button {linkedTag=tag} label:{Text(tag).font(MosaicFont.label).lineLimit(1).minimumScaleFactor(0.8)}}
+                            }.padding(.horizontal,10).frame(minHeight:32).background(MosaicTheme.tagColor(tag).opacity(editMode ? 0.72 : 1),in:Capsule())
+                            if !editMode {Spacer(minLength:0)}
+                            Text("\(count(tag)) records").font(MosaicFont.text(12,relativeTo:.caption)).fixedSize()
+                            if editMode {Button {editing=tag;deleting=true} label:{Image("Wf2001921IconMinus").frame(width:28,height:40)}.accessibilityLabel("Remove \(tag)")}
+                            else {Button {linkedTag=tag} label:{Image("HiFiNext").resizable().scaledToFit().frame(width:18,height:18).frame(width:28,height:40)}.accessibilityLabel("View records tagged \(tag)")}
+                        }.padding(.horizontal,6).frame(minHeight:46).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:14))
+                            .contextMenu {if !editMode {Button("Rename") {editing=tag;name=tag;prompt=true}};Button("View linked records") {linkedTag=tag}}
+                    }
+                    if editMode {
+                        Button {editing=nil;name="";prompt=true} label:{Label("Add tag",systemImage:"plus").frame(maxWidth:.infinity,minHeight:44)}.font(MosaicFont.label).overlay(RoundedRectangle(cornerRadius:16).stroke(MosaicTheme.line,lineWidth:1))
+                    }
+                    Button("Show all tags (\(store.archive.allTags.count))") {query="";mostUsed=false}.font(MosaicFont.meta).foregroundStyle(MosaicTheme.muted).frame(maxWidth:.infinity,minHeight:44)
+                }.padding(20).background(.white,in:UnevenRoundedRectangle(topLeadingRadius:32,topTrailingRadius:32))
+            }.background(MosaicTheme.dark).frame(maxWidth:440).frame(maxWidth:.infinity)
+        }.sheet(isPresented: Binding(get: { linkedTag != nil }, set: { if !$0 { linkedTag = nil } }), onDismiss: { if let pendingCapture { self.pendingCapture = nil; capture(pendingCapture.note, pendingCapture.entry) } }) { NavigationStack { List(store.archive.records(tag: linkedTag ?? "")) { note in NavigationLink { MosaicNoteDetailView(noteID: note.id, capture: { value, entry in pendingCapture = CaptureSession(note: value, entry: entry); linkedTag = nil }) } label: { Text(note.title) } }.navigationTitle(linkedTag ?? "Linked records").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { linkedTag = nil } } } } }.highFidelityPage("Tag management",trailingTitle:editMode ? "Done" : "Edit",trailingAction:toggleEditing)
+            .alert(editing == nil ? "New tag" : "Rename tag", isPresented: $prompt) { TextField("Tag name", text: $name); Button("Save") { if let value = MosaicNote.normalizedTags([name]).first { store.update { if let editing { $0.renameTag(editing, to: value) } else { $0.customTags = MosaicNote.normalizedTags(($0.customTags ?? []) + [value]) } } } }; Button("Cancel", role: .cancel) {} } message: { Text("Matching tags will merge. Your records are kept.") }
+            .alert("Remove this tag？", isPresented: $deleting) { Button("Remove tag", role: .destructive) { if let editing, store.update({ $0.renameTag(editing, to: nil) }) { tagDrafts.removeValue(forKey: editing) } }; Button("Cancel", role: .cancel) {} } message: { Text("Remove this tag from records without deleting their content.") }
     }
-    private func tagStat(_ count:Int,label:String,icon:String) -> some View {VStack(alignment:.leading,spacing:6) {Image(icon);Text("\(count)").font(MosaicFont.title);Text(label).font(MosaicFont.meta)}.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(MosaicTheme.subtle,in:RoundedRectangle(cornerRadius:20))}
+    private func toggleEditing() {
+        if editMode {
+            guard tagDrafts.values.allSatisfy({ !MosaicNote.normalizedTags([$0]).isEmpty }) else {
+                store.message = "Tag names cannot be empty. Enter a name or use Remove to delete a tag."
+                return
+            }
+            guard store.update({ $0.renameTags(tagDrafts) }) else { return }
+            tagDrafts = [:]
+            editMode = false
+        } else {
+            tagDrafts = Dictionary(uniqueKeysWithValues: store.archive.allTags.map { ($0, $0) })
+            editMode = true
+        }
+    }
+    private func tagStat(_ count:Int,label:String,icon:String)->some View {
+        HStack(spacing:12) {
+            Image(icon).renderingMode(.template).resizable().scaledToFit().frame(width:22,height:22).foregroundStyle(label == "Tags created" ? MosaicTheme.yellow : MosaicTheme.mint)
+            VStack(alignment:.leading,spacing:3) {Text("\(count)").font(MosaicFont.title).foregroundStyle(label == "Tags created" ? MosaicTheme.yellow : MosaicTheme.mint);Text(label).font(MosaicFont.meta)}
+        }.foregroundStyle(.white).frame(maxWidth:.infinity,alignment:.leading)
+    }
 
 }
 

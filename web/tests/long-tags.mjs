@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true}),context=await browser.newContext({viewport:{width:360,height:800}}),page=await context.newPage();
+const output=process.env.MOSAIC_SCREENSHOTS||'output/ThoughtMosaic-1.2.1-Web/validation';await mkdir(output,{recursive:true});
+const button=name=>page.getByRole('button',{name,exact:true}),tab=name=>page.getByRole('navigation').getByRole('button',{name,exact:true});
+const latin='W'.repeat(24),cjk='画'.repeat(24),checks=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+async function check(name,selector){await page.locator(selector).first().waitFor();await page.evaluate(()=>document.fonts.ready);await page.locator('#dialog[open]').evaluateAll(async els=>{await Promise.all(els.flatMap(el=>el.getAnimations().map(a=>a.finished)));});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const result=await page.evaluate(selector=>{const root=document.querySelector(selector),r=root.getBoundingClientRect();return{width:innerWidth,pageWidth:document.documentElement.scrollWidth,rootWidth:r.width,rootScrollWidth:root.scrollWidth,rootClientWidth:root.clientWidth,controls:[...root.querySelectorAll('button,input')].filter(e=>e.offsetWidth).map(e=>({name:e.getAttribute('aria-label')||e.textContent.trim(),x:e.getBoundingClientRect().x,right:e.getBoundingClientRect().right})).filter(e=>e.x< -1||e.right>innerWidth+1)};},selector);checks.push({name,...result});await page.screenshot({path:`${output}/${name}.png`});}
+try{
+ await page.goto(process.env.MOSAIC_URL||'http://127.0.0.1:4187/');await button('Add record').waitFor();
+ await page.evaluate(async([latin,cjk])=>{const m=await import('./model.js');for(const [i,tag] of [latin,cjk].entries())await m.saveNote({...m.newNote(),titleText:`Long tag ${i+1}`,text:'Long tag layout check.',tags:[tag]});await m.updateWorkspace(w=>{w.customTags.push(latin,cjk);w.homeTags=[latin,cjk,'Poster','Colors','Shows','Sketches'];});},[latin,cjk]);await page.reload();await check('01-home','.record-home');
+ await tab('Find').click();await check('02-find-groups','.tag-groups');await page.locator(`.tag-group[data-tag="${latin}"]`).click();await button('Open record: Long tag 1').click();await check('03-record-detail','.record-detail');await button('Favorite record').click();await button('Remove favorite').waitFor();await button('Remove favorite').click();await button('Back').click();
+ await tab('Record').click();await button('Add record').click();await button('Tags').click();await check('04-tag-sheet','#dialog');await page.locator(`[data-tag-option="${latin}"]`).click();await page.locator(`[data-tag-option="${cjk}"]`).click();await button('Done').click();await check('05-editor','.view-editor');await button('Back').click();await button('Discard record').click();
+ await tab('Profile').click();await button('Tag management').click();await check('06-tag-management','#dialog');await page.locator('#tag-edit-mode').click();await check('07-tag-edit','#dialog');
+ await writeFile(`${output}/long-tags.json`,JSON.stringify({checks,errors},null,2));
+ if(process.env.MOSAIC_PROBE!=='1'){for(const c of checks){assert.ok(c.pageWidth<=c.width,`${c.name}: page width ${c.pageWidth}`);assert.ok(c.rootScrollWidth<=c.rootClientWidth+1,`${c.name}: content overflow ${c.rootScrollWidth}/${c.rootClientWidth}`);assert.deepEqual(c.controls,[],`${c.name}: clipped controls`);}assert.deepEqual(errors,[]);}
+ console.log(JSON.stringify({checks,errors},null,2));
+}finally{await context.close();await browser.close();}

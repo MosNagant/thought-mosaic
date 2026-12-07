@@ -1,3 +1,4 @@
+import { hifiAsset, hifiIcon, tagStyle, sampleMarkup } from './hifi.js';
 import { archiveTags, selectedHomeTags, recordsWithTag, saveHomeTags, HOME_TAG_LIMIT } from './model.js';
 import { profileMarkup, bindProfile } from './profile.js';
 import { encodeBackup, decodeBackup } from './backup.js';
@@ -6,13 +7,13 @@ import { boardsMarkup, canvasMarkup, bindBoards } from './boards.js';
 import { newBoard, addBoardCard, updateWorkspace, changeBoard } from './model.js';
 import { structuredEditor, structuredContent, bindStructuredEditor, openSketch, extractText } from './editor-tools.js';
 import { draftsMarkup, homeMarkup, workspaceNav, categoryPicker, findHeader, tagGroupsMarkup, detailMarkup, designIcon } from './workspace.js';
-import { CATEGORIES, categoryOf, filterNotes, updateNoteMetadata } from './model.js';
+import { CATEGORIES, categoryOf, filterNotes, updateNoteMetadata, markNoteViewed } from './model.js';
 import { ENTRY_PLANS, ENTRY_ORDER, entriesMarkup, makeDemoScreenshot } from './entries.js';
-import { DEFAULT_TAGS, normalizeTags, newNote, hasContent, title, signature, matches, readArchive, putDraft, removeDraft, saveNote, deleteNote, importNotes } from './model.js';
+import { DEFAULT_TAGS, normalizeTags, newNote, hasContent, title, signature, matches, readArchive, putDraft, removeDraft, saveNote, deleteNote, restoreNote, importNotes } from './model.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $('#app'), dialog = $('#dialog');
-const state = { notes: [], drafts: [], boards:[], profile:{name:'My space'}, customTags:[], trash:[], view: 'home', category: '', favoritesOnly:false, since:null, layout:'grid', tagOverview:true, filter: 'all', tag: '', query: '', note: null, original: null, baseUpdatedAt: null, busy: false, storageError: '', recording: false, entryPlan: 'a1', entryStep: 'ready', entryScreenshot: null };
+const state = { notes: [], drafts: [], boards:[], profile:{name:'My space'}, customTags:[], trash:[], view: 'home', category: '', favoritesOnly:false, recentlyViewed:false, dateRangeLabel:null, since:null, layout:'grid', tagOverview:true, untaggedOnly:false, filter: 'all', tag: '', query: '', note: null, original: null, baseUpdatedAt: null, busy: false, storageError: '', recording: false, entryPlan: 'a1', entryStep: 'ready', entryScreenshot: null };
 const paths = {
   plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="m15 5-7 7 7 7"/>', close: '<path d="m6 6 12 12M6 18 18 6"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -29,13 +30,17 @@ const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const sampleArt = '<div class="sample-art" role="img" aria-label="Wireframe image placeholder"></div>';
 
 let draftTimer, draftQueue = Promise.resolve(), pendingDraft = false, toastTimer;
-let objectURLs = [], recorder = null, audioStream = null, recordingInterval, recordingStart, recordingPromise, audioRequest = 0, cameraRequest = 0, cameraStream = null, dialogCleanup = null, dialogReturnFocus;
+let objectURLs = [], recorder = null, audioStream = null, recordingInterval, recordingStart, recordingPromise, audioRequest = 0, cameraRequest = 0, cameraStream = null, dialogCleanup = null, dialogReturnFocus, dialogCancelAction=null;
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('thought-mosaic-updates') : null;
 function url(blob) { const value = URL.createObjectURL(blob); objectURLs.push(value); return value; }
 function releaseURLs() { objectURLs.forEach(value => URL.revokeObjectURL(value)); objectURLs = []; }
 function date(value, full = false) { return new Intl.DateTimeFormat('en-US', full ? { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: '2-digit', day: '2-digit' }).format(new Date(value)); }
 function allTags() { return normalizeTags([...archiveTags(state), ...state.drafts.flatMap(n => n.tags)]); }
-function notify(message) { clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').classList.add('visible'); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4500); }
+function notify(message, undo=null) {
+  clearTimeout(toastTimer); const toast=$('#toast');toast.replaceChildren(document.createTextNode(message));
+  if(undo){const button=document.createElement('button');button.textContent='Undo';button.onclick=async()=>{button.disabled=true;try{await undo();toast.classList.remove('visible');}catch(error){button.disabled=false;report(error);}};toast.append(button);}
+  toast.classList.add('visible');toastTimer=setTimeout(()=>toast.classList.remove('visible'),undo?10000:4500);
+}
 function report(error) { console.error(error); notify(error?.message || 'The action did not complete. Please try again.'); }
 function storageFailed(error) { state.storageError = 'Content could not be saved. Check browser storage and available space. Your text is still on this page.'; updateDraftStatus('Draft could not be saved'); report(error); }
 async function refresh() { Object.assign(state, await readArchive()); }
@@ -44,17 +49,17 @@ function editableUnsaved() { return ['editor','review'].includes(state.view) && 
 
 function render() {
   releaseURLs(); app.onclick=null;
-  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='drafts'?draftsMarkup(state.drafts,url):state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state,url):state.view==='boards'?boardsMarkup(state):state.view==='board'?canvasMarkup(state):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail','drafts'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
-  if (['home','profile'].includes(state.view)) bindProfile({state,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup});
-  if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>{state.detailReturn='board';state.note=structuredClone(state.notes.find(n=>n.id===id));state.view='detail';render();}});
+  app.innerHTML = `<main class="phone-app view-${state.view}"><div class="workspace">${state.storageError?`<div class="error-banner" role="alert">${esc(state.storageError)}</div>`:''}${state.view==='drafts'?draftsMarkup(state.drafts,url):state.view==='detail'?detailMarkup(state.note,detailAttachments()):state.view==='home'?homeMarkup(state.notes,state.drafts,new Date(),state,url):state.view==='boards'?boardsMarkup(state,url):state.view==='board'?canvasMarkup(state,url):state.view==='profile'?profileMarkup(state,url):state.view==='editor'?editorMarkup():state.view==='review'?reviewMarkup():state.view==='entries'?entriesMarkup(state.entryPlan,state.entryStep,state.entryScreenshot?url(state.entryScreenshot):''):libraryMarkup()}</div>${['editor','review','detail','drafts'].includes(state.view)?'':workspaceNav(state.view==='board'?'boards':state.view)}</main>`;
+  if (['home','profile'].includes(state.view)) bindProfile({state,mediaURL:url,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,imageAttachment,exportBackup,openNote:id=>showSavedDetail(id,state.view).catch(report)});
+  if (state.view === 'boards' || state.view === 'board') bindBoards({state,app,mediaURL:url,imageAttachment,render,refresh,openDialog,closeDialog,dialogHeader,report,notify,capture:async kind=>{closeDialog();const boardID=state.boardID;await openEditor();state.captureBoard=boardID;if(kind==='draw')openSketch({openDialog,closeDialog,dialogHeader,save:blob=>{state.note.attachments.push({id:crypto.randomUUID(),kind:'drawing',name:'Sketch.png',blob});renderAttachments();updateSave();scheduleDraft();}});else if(kind==='voice')await startRecording();},upload:async()=>{const boardID=state.boardID;await openEditor();state.captureBoard=boardID;$('#document-picker').click();},openNote:id=>showSavedDetail(id,'board').catch(report)});
   if(state.view==='review')$('#note-category')?.addEventListener('change',e=>{state.note.category=e.target.value;scheduleDraft();});
   if (state.view === 'library') {
-    $('#search').value = state.query;
+    if (!$('#search')) return; $('#search').value = state.query;
     $('#search').addEventListener('input', event => { state.query = event.target.value; state.tagOverview=false; renderCards(); });
   }
   if (state.view === 'editor') {
-    $('#thought').value = state.note.text;
-    $('#thought').addEventListener('input', event => { state.note.text = event.target.value; $('#character-count').textContent = `${Array.from(state.note.text).length} characters`; updateSave(); scheduleDraft(); });
+    $('#thought').value = state.note.text;const fitText=()=>{const field=$('#thought');field.style.height='auto';field.style.height=Math.max(84,field.scrollHeight)+'px';};fitText();
+    $('#thought').addEventListener('input', event => { state.note.text = event.target.value;fitText(); $('#character-count').textContent = `${Array.from(state.note.text).length} characters`; updateSave(); scheduleDraft(); });
     bindStructuredEditor(state.note, ()=>{updateSave();scheduleDraft();});
     renderAttachments();
     $('#note-category')?.addEventListener('change', event => { state.note.category = event.target.value; scheduleDraft(); });
@@ -62,36 +67,38 @@ function render() {
 }
 function libraryMarkup() {
   const tags=archiveTags(state);
+  if(state.untaggedOnly) return `<section class="untagged-page"><button class="text-button" data-action="untagged-back">← Find</button><h1>Untagged</h1><p class="untagged-count">${filteredNotes().length} records</p><span id="result-count" class="sr-only"></span><div id="note-grid" class="note-grid list-layout">${cardsMarkup()}</div></section>`;
   return `${state.homeTagRoute?'<button class="text-button home-tag-back" data-action="home-tag-back">← Record</button>':''}${findHeader(state,tags)}${state.drafts.length?`<button class="home-draft" data-action="drafts">Resume draft · ${state.drafts.length}</button>`:''}<span id="result-count" class="sr-only"></span><div class="note-grid ${state.layout==='list'?'list-layout':'masonry-layout'}" id="note-grid">${cardsMarkup()}</div>`;
 }
-function filteredNotes() { return filterNotes(state.filter==='drafts'?state.drafts:state.notes, {query:state.query,tag:state.tag,category:state.category,favoritesOnly:state.favoritesOnly,since:state.since}); }
+function filteredNotes() { return filterNotes(state.filter==='drafts'?state.drafts:state.untaggedOnly?state.notes.filter(n=>!n.tags.length):state.notes, {query:state.query,tag:state.tag,category:state.category,favoritesOnly:state.favoritesOnly,since:state.since,recentlyViewed:state.recentlyViewed}); }
+async function showSavedDetail(id,source){const viewed=await markNoteViewed(id);if(!viewed)return;state.notes=state.notes.map(n=>n.id===id?viewed:n);state.detailReturn=source;state.note=structuredClone(viewed);state.view='detail';render();window.scrollTo(0,0);}
 function detailAttachments() {
-  return `<div class="detail-materials">${state.note.attachments.map(a=>a.kind==='sample'?sampleArt:a.kind==='file'?`<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>`:a.kind==='audio'?`<audio controls src="${url(a.blob)}" aria-label="Audio recording"></audio>`:`<img src="${url(a.blob)}" alt="Record attachment">`).join('')}</div>`;
+  return `<div class="detail-materials">${state.note.attachments.map(a=>a.kind==='sample'?sampleMarkup(state.note):a.kind==='file'?`<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>`:a.kind==='audio'?`<audio controls src="${url(a.blob)}" aria-label="Audio recording"></audio>`:`<img src="${url(a.blob)}" alt="Record attachment">`).join('')}</div>`;
 }
 function cardsMarkup() {
   const tags=archiveTags(state);
-  if(state.filter!=='drafts' && state.tagOverview && state.layout==='grid' && !state.query && !state.tag && !state.category && !state.favoritesOnly && !state.since && tags.length) return tagGroupsMarkup(state.notes,tags);
+  if(state.filter!=='drafts' && state.tagOverview && state.layout==='grid' && !state.query && !state.tag && !state.category && !state.favoritesOnly && !state.since && !state.recentlyViewed && !state.untaggedOnly) return tagGroupsMarkup(state.notes,tags,url);
   const items=filteredNotes();
   if (!items.length) return `<div class="empty"><h3>No records found</h3><p>Try a different search or add a new record.</p></div>`;
   const cards=items.map((n,i)=>{
-    const first=n.attachments.find(a=>a.kind!=='audio')||n.attachments[0];
-    const preview=first?`<div class="card-preview">${first.kind==='sample'?sampleArt:first.kind==='audio'?icon('mic'):first.kind==='file'?`<span class="file-preview">${esc(first.name||'File attachment')}</span>`:`<img src="${url(first.blob)}" alt="RecordImage" loading="lazy">`}</div>`:'';
-    return `<article class="note-card" style="--card-height:${[238,186,148,200][i%4]}px" data-record-menu="${esc(n.id)}"><button class="note-open" data-action="open-note" data-id="${esc(n.id)}" aria-label="Open record: ${esc(title(n))}">${preview||'<div class="card-preview wireframe-placeholder"></div>'}<div class="note-card-copy">${state.filter==='drafts'?'<span class="draft-badge">Draft</span>':''}<h3>${esc(title(n))}</h3></div></button></article>`;
+    const first=n.attachments.find(a=>a.blob&&['image','photo','screenshot','drawing'].includes(a.kind))||n.attachments.find(a=>a.blob)||n.attachments.find(a=>a.kind!=='audio')||n.attachments[0];
+    const preview=first?`<div class="card-preview">${first.kind==='sample'?sampleMarkup(n):first.kind==='audio'?icon('mic'):first.kind==='file'?`<span class="file-preview">${esc(first.name||'File attachment')}</span>`:`<img src="${url(first.blob)}" alt="RecordImage" loading="lazy">`}</div>`:'';
+    return `<article class="note-card" style="--card-height:${[238,186,148,200][i%4]}px" data-record-menu="${esc(n.id)}"><button class="note-open" data-action="open-note" data-id="${esc(n.id)}" aria-label="Open record: ${esc(title(n))}">${preview||`<div class="card-preview text-preview"><span aria-hidden="true">▤</span><p>${esc(n.text)}</p></div>`}<div class="note-card-copy">${state.filter==='drafts'?'<span class="draft-badge">Draft</span>':''}<h3>${esc(title(n))}</h3>${state.layout==='list'||state.untaggedOnly?`<p>${esc(n.text)}</p><small>${date(n.createdAt)}</small>`:''}</div></button></article>`;
   });
-  return state.layout==='list'?cards.join(''):`<div class="record-columns">${[0,1].map(col=>`<div class="masonry-column">${cards.filter((_,i)=>i%2===col).join('')}</div>`).join('')}</div>`;
+  return state.layout==='list'||state.untaggedOnly?cards.join(''):`<div class="record-columns">${[0,1].map(col=>`<div class="masonry-column">${cards.filter((_,i)=>i%2===col).join('')}</div>`).join('')}</div>`;
 }
 function renderCards() { if (!$('#note-grid')) return; releaseURLs(); $('#note-grid').innerHTML=cardsMarkup(); $('#result-count').textContent=` / ${filteredNotes().length}`; }
 function editorMarkup() {
-  return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="review" ${hasContent(state.note)?'':'disabled'}>Save</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
+  return `<section class="editor-paper"><header class="wire-header"><button class="icon-btn" data-action="exit" aria-label="Back">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Save record" ${hasContent(state.note)?'':'disabled'}>${icon('check')}</button></header><div class="editor-body"><input id="note-title" class="note-title" aria-label="Record title" placeholder="To my future self" value="${esc(state.note.titleText||'')}"><div id="attachments" class="attachment-list"></div><textarea class="text-style-${state.note.textStyle||'body'}" id="thought" placeholder="Write what is on your mind..." aria-label="Record text"></textarea><div id="recording-area"></div><section class="editor-inline-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${state.note.tags.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('')}</div></section>${structuredEditor(state.note)}<footer class="editor-status"><span id="character-count">${Array.from(state.note.text).length} characters</span><span id="draft-status" role="status">Draft saved locally</span></footer></div></section>`;
 }
 function reviewMarkup() {
  return `<section class="review-page"><header class="wire-header"><button class="icon-btn" data-action="review-back" aria-label="Back to editing">${designIcon('Wf200862IconBack')}</button><h1>${state.baseUpdatedAt?'Edit record':'New record'}</h1><button id="save-note" class="btn primary" data-action="save" aria-label="Confirm and save">${icon('check')}</button></header><div class="review-card"><button class="review-text" data-action="review-back"><h2>${esc(title(state.note))}</h2>${structuredContent(state.note)}</button>${detailAttachments()}</div><section class="review-tags"><button class="tag-heading" data-action="tags">${designIcon('Wf200862IconTag')}<span>Tags</span>${designIcon('Wf200862IconNext')}</button><div class="chips" id="selected-tags">${selectedTagsMarkup()}</div>${categoryPicker(state.note)}</section></section>`;
 }
-function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}Add tag</button>`; }
+function selectedTagsMarkup() { return state.note.tags.map(t => `<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('') + `<button class="chip" data-action="tags">${icon('plus')}Add tag</button>`; }
 function renderAttachments() {
   const list = $('#attachments'); if (!list) return;
   releaseURLs();
-  list.innerHTML = state.note.attachments.map((a, i) => `<div class="attachment"><div class="attachment-head"><span class="chip">${icon('check')}${a.kind === 'file' ? 'Files' : a.kind === 'drawing' ? 'Sketch' : a.kind === 'audio' ? 'Audio' : a.kind === 'screenshot' || a.kind === 'sample' && a.label !== 'Photos' ? 'Screenshot' : 'Image'}</span><button class="icon-btn" data-action="remove-attachment" data-id="${esc(a.id)}" aria-label="Remove attachment ${i + 1}">${icon('close')}</button></div>${a.kind === 'sample' ? sampleArt : a.kind === 'file' ? `<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>` : a.kind === 'audio' ? `<audio controls preload="metadata" src="${url(a.blob)}" aria-label="Audio recording ${i + 1}"></audio>` : `<img src="${url(a.blob)}" alt="Added image ${i + 1}">`}</div>`).join('');
+  list.innerHTML = state.note.attachments.map((a, i) => `<div class="attachment"><div class="attachment-head"><span class="chip">${icon('check')}${a.kind === 'file' ? 'Files' : a.kind === 'drawing' ? 'Sketch' : a.kind === 'audio' ? 'Audio' : a.kind === 'screenshot' || a.kind === 'sample' && a.label !== 'Photos' ? 'Screenshot' : 'Image'}</span><button class="icon-btn" data-action="remove-attachment" data-id="${esc(a.id)}" aria-label="Remove attachment ${i + 1}">${icon('close')}</button></div>${a.kind === 'sample' ? sampleMarkup(state.note) : a.kind === 'file' ? `<a class="btn" href="${url(a.blob)}" download="${esc(a.name||'Attachment')}">${esc(a.name||'Attachment')}</a>` : a.kind === 'audio' ? `<audio controls preload="metadata" src="${url(a.blob)}" aria-label="Audio recording ${i + 1}"></audio>` : `<img src="${url(a.blob)}" alt="Added image ${i + 1}">`}</div>`).join('');
 }
 function updateSave() { const button = $('#save-note'); if (button) button.disabled = !hasContent(state.note) || state.busy || state.recording; }
 function updateDraftStatus(text) { if ($('#draft-status')) $('#draft-status').textContent = text; }
@@ -112,21 +119,21 @@ async function openEditor(note = newNote(), base = null) {
   state.captureBoard=null;
   if(!['editor','review'].includes(state.view)){state.editorReturn=state.view;state.editorReturnNote=state.view==='detail'?state.note?.id:null;}
   state.note = structuredClone(note); state.original = structuredClone(state.notes.find(n => n.id === note.id) || (base ? note : newNote())); state.baseUpdatedAt = base; state.view = 'editor'; state.busy = false;
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); $('#thought')?.focus({preventScroll:true});
 }
 async function goLibrary(filter = state.filter, tag = '', category = '') {
-  state.homeTagRoute=false;
+  state.homeTagRoute=false;state.untaggedOnly=false;
   state.category = category;
   await refresh(); state.tagOverview=false; state.view = 'library'; state.note = null; state.original = null; state.filter = filter; state.tag = tag; state.query = ''; state.busy = false; render(); renderCards(); window.scrollTo(0, 0);
 }
-function openDialog(content, { className = '', cleanup = null } = {}) {
+function openDialog(content, { className = '', cleanup = null, onCancel=null } = {}) {
   if (dialog.open) closeDialog();
   dialogReturnFocus = document.activeElement;
-  dialog.className = className; dialog.innerHTML = content; dialogCleanup = cleanup; dialog.showModal();
+  dialog.className = className; dialog.innerHTML = content; dialogCleanup = cleanup;dialogCancelAction=onCancel; dialog.showModal();
 }
-function closeDialog() { if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; } dialog.close(); dialog.innerHTML = ''; if (dialogReturnFocus?.isConnected) dialogReturnFocus.focus({ preventScroll: true }); }
+function closeDialog() { dialogCancelAction=null; if (dialogCleanup) { dialogCleanup(); dialogCleanup = null; } dialog.close(); dialog.innerHTML = ''; if (dialogReturnFocus?.isConnected) dialogReturnFocus.focus({ preventScroll: true }); }
 function dialogHeader(text) { return `<div class="dialog-header"><h2 id="dialog-title">${esc(text)}</h2><button class="icon-btn" data-dialog="close" aria-label="Close">${icon('close')}</button></div>`; }
-dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
+dialog.addEventListener('cancel', event => { event.preventDefault();if(dialogCancelAction)dialogCancelAction();else closeDialog(); });
 dialog.addEventListener('click', event => { if (event.target.closest('[data-dialog="close"]')) closeDialog(); else if (event.target===dialog && (dialog.classList.contains('overview-drawer') || dialog.classList.contains('overview-bottom'))) { const rect=dialog.getBoundingClientRect(); if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)closeDialog(); } });
 async function returnFromEditor(){await refresh();state.view=state.editorReturn||'home';if(state.view==='detail')state.note=structuredClone(state.notes.find(n=>n.id===state.editorReturnNote));if(state.view==='detail'&&!state.note)state.view='library';render();}
 async function requestExit(next = returnFromEditor) {
@@ -145,20 +152,21 @@ async function requestExit(next = returnFromEditor) {
   };
 }
 async function save() {
-  if (state.view !== 'review' || !hasContent(state.note) || state.busy || state.recording) return;
+  if (!['editor','review'].includes(state.view) || !hasContent(state.note) || state.busy || state.recording) return;
   state.busy = true; updateSave(); $('#save-note').textContent = 'Saving…';
   try {
     clearTimeout(draftTimer); await draftQueue.catch(() => {});
     const saved = await saveNote(state.note, state.baseUpdatedAt);
     if(state.captureBoard)await changeBoard(state.captureBoard,b=>addBoardCard(b,saved.id));
-    const editingSavedRecord = !!state.baseUpdatedAt;
+    const editingSavedRecord = !!state.baseUpdatedAt, savedToBoard=!!state.captureBoard;
     pendingDraft = false; state.storageError = ''; state.note = saved; state.original = structuredClone(saved); state.baseUpdatedAt = saved.updatedAt;
     if (state.captureBoard) { state.view = 'board'; await refresh(); render(); }
     else if (editingSavedRecord) await returnFromEditor();
     else { state.view = 'home'; await refresh(); render(); }
     state.captureBoard = null;
-    channel?.postMessage('changed'); notify('Saved successfully'); window.scrollTo(0, 0);
-  } catch (e) { report(e); updateDraftStatus('Not saved. Your content is still here.'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').textContent = 'Save'; }
+    channel?.postMessage('changed'); window.scrollTo(0, 0);
+    if(!editingSavedRecord&&!savedToBoard){openDialog(`<div class="saved-confirmation"><h2 id="dialog-title">Record saved</h2><p>View your record in Find.</p><button class="btn primary" id="record-saved-done" data-dialog="close">Done</button></div>`,{className:'saved-dialog'});}else notify('Saved successfully');
+  } catch (e) { report(e); updateDraftStatus('Not saved. Your content is still here.'); } finally { state.busy = false; updateSave(); if ($('#save-note')) $('#save-note').innerHTML = icon('check'); }
 }
 
 function openHomeTags(editing) {
@@ -175,7 +183,7 @@ function openHomeTags(editing) {
     document.querySelectorAll('[data-home-option]').forEach(button=>button.onclick=async()=>{
       const tag=button.dataset.homeOption;
       if(editing){chosen=chosen.includes(tag)?chosen.filter(t=>t!==tag):[...chosen,tag].slice(0,HOME_TAG_LIMIT);draw();}
-      else {closeDialog();state.favoritesOnly=false;state.since=null;await goLibrary('all',tag);state.homeTagRoute=true;render();}
+      else {closeDialog();state.favoritesOnly=false;state.recentlyViewed=false;state.dateRangeLabel=null;state.since=null;await goLibrary('all',tag);state.homeTagRoute=true;render();}
     });
   };
   $('#home-tag-search').oninput=draw;
@@ -183,24 +191,35 @@ function openHomeTags(editing) {
   draw();
 }
 
-function openTags() {
-  let chosen = [...state.note.tags];
-  openDialog(`${dialogHeader('Tags')}<div class="dialog-body"><input class="tag-search" id="tag-search" placeholder="Search or create tags" aria-label="Search or create tags" autocomplete="off" maxlength="48"><div class="dialog-scroll"><p class="dialog-label">Recent tags</p><div class="tag-options" id="tag-options"></div><div id="create-tag-area"></div></div><button class="btn primary tag-confirm" id="confirm-tags">Done</button></div>`, { className: 'tag-dialog' });
-  const input = $('#tag-search');
-  function draw() {
-    const query = normalizeTags([input.value])[0] || '';
-    const candidates = normalizeTags([...chosen, ...allTags()]).filter(t => t.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-    $('#tag-options').innerHTML = candidates.map(t => `<button class="chip ${chosen.includes(t) ? 'selected' : ''}" data-tag-option="${esc(t)}" aria-pressed="${chosen.includes(t)}">${chosen.includes(t) ? icon('check') : ''}${esc(t)}</button>`).join('') || '<p class="dialog-label">No matching tags. Create a new one.</p>';
-    $('#create-tag-area').innerHTML = query && !candidates.some(t => t.toLocaleLowerCase() === query.toLocaleLowerCase()) ? `<button class="btn create-tag" id="create-tag">${icon('plus')}Create “${esc(query)}”</button>` : '';
-    $('#tag-options').onclick = event => { const button = event.target.closest('[data-tag-option]'); if (!button) return; const tag = button.dataset.tagOption; chosen = chosen.includes(tag) ? chosen.filter(t => t !== tag) : [...chosen, tag]; draw(); };
-    if ($('#create-tag')) $('#create-tag').onclick = create;
+function openTags(onCommit=null) {
+  let chosen=[...state.note.tags], query='';
+  const commit=async()=>{state.note.tags=normalizeTags(chosen);if(onCommit){await onCommit(state.note.tags);return;}closeDialog();if($('#selected-tags'))$('#selected-tags').innerHTML=state.note.tags.map(t=>`<button class="chip" style="${tagStyle(t)}" data-action="tags">${esc(t)}</button>`).join('');scheduleDraft();};
+  function sheet(){
+    openDialog(`${dialogHeader('Select tags')}<div class="dialog-body"><p class="tag-subtitle">Choose tags for this ${state.note.attachments.length?'image':'record'}.</p><label class="tag-search-wrap">${icon('search')}<input class="tag-search" id="tag-search" placeholder="Search tags" aria-label="Search or create tags" autocomplete="off" maxlength="48" value="${esc(query)}"><button id="clear-tag-search" aria-label="Clear tag search">×</button></label><div class="dialog-scroll"><p class="dialog-label">Selected</p><div class="tag-options" id="chosen-tag-options"></div><p class="dialog-label" id="tag-results-label">Recent tags</p><div class="tag-options" id="tag-options"></div><div id="create-tag-area"></div></div><button class="btn primary tag-confirm" id="confirm-tags">Done</button></div>`,{className:'tag-dialog final-sheet'});
+    const input=$('#tag-search');
+    const toggle=event=>{const b=event.target.closest('[data-tag-option]');if(!b)return;const t=b.dataset.tagOption;chosen=chosen.includes(t)?chosen.filter(x=>x!==t):normalizeTags([...chosen,t]);draw();};
+    function draw(){
+      query=input.value;const q=normalizeTags([query])[0]||'', candidates=allTags().filter(t=>!chosen.includes(t)&&t.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+      $('#chosen-tag-options').innerHTML=chosen.map(t=>`<button class="chip selected" style="${tagStyle(t)}" data-tag-option="${esc(t)}" aria-pressed="true">${icon('check')}${esc(t)}</button>`).join('')||'<span class="no-tags">No tags selected</span>';
+      $('#tag-results-label').textContent=q?'Search results':'Recent tags';
+      $('#tag-options').innerHTML=candidates.map(t=>`<button class="chip" style="${tagStyle(t)}" data-tag-option="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')||`<span class="no-tags">${q?'No matching tags':allTags().length?'All your tags are selected.':'Create your first tag.'}</span>`;
+      $('#create-tag-area').innerHTML=q&&!normalizeTags([...allTags(),...chosen]).some(t=>t.toLocaleLowerCase()===q.toLocaleLowerCase())?`<button class="btn create-tag" id="create-tag">${icon('plus')}Create “${esc(q)}”</button>`:'';
+      $('#chosen-tag-options').onclick=toggle;$('#tag-options').onclick=toggle;if($('#create-tag'))$('#create-tag').onclick=()=>confirmCreate(false);
+    }
+    input.oninput=draw;$('#clear-tag-search').onclick=()=>{input.value='';draw();input.focus();};
+    $('#confirm-tags').onclick=()=>finish();input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finish();}};draw();
   }
-  function create() { const value = normalizeTags([input.value])[0]; if (!value) return; chosen = normalizeTags([...chosen, value]); input.value = ''; draw(); input.focus(); }
-  input.addEventListener('input', draw);
-  input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); create(); } });
-  $('#confirm-tags').onclick = () => { state.note.tags = normalizeTags(chosen); $('#selected-tags').innerHTML = selectedTagsMarkup(); closeDialog(); scheduleDraft(); };
-  draw();
+  async function finish(){const q=normalizeTags([query])[0];if(q){const exact=normalizeTags([...chosen,...allTags()]).find(t=>t.toLocaleLowerCase()===q.toLocaleLowerCase());if(exact)chosen=normalizeTags([...chosen,exact]);else{confirmCreate(true);return;}}try{await commit();}catch(error){report(error);}}
+  function confirmCreate(finishAfter){
+    openDialog(`${dialogHeader('New tag')}<form class="dialog-body" id="new-tag-form"><input class="tag-search" id="new-tag-name" aria-label="New tag name" maxlength="48" value="${esc(query.trim())}" required><button class="btn primary" type="submit">Create tag</button><button class="btn" id="cancel-new-tag" type="button">Cancel</button></form>`,{className:'tag-create-dialog',onCancel:sheet});
+    $('#cancel-new-tag').onclick=sheet;
+    // Closing this nested confirmation returns to the same selection and search.
+    $('#dialog [data-dialog="close"]').onclick=e=>{e.stopPropagation();sheet();};
+    $('#new-tag-form').onsubmit=async e=>{e.preventDefault();const q=normalizeTags([$('#new-tag-name').value])[0];if(!q)return;chosen=normalizeTags([...chosen,q]);query='';try{if(finishAfter)await commit();else sheet();}catch(error){report(error);}};
+  }
+  sheet();
 }
+
 async function imageAttachment(file) {
   if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type)) throw new Error('Choose a JPG, PNG, WebP, GIF or AVIF image. Convert HEIC images to JPG first.');
   if (file.size > 20 * 1024 * 1024) throw new Error('Choose an image under 20 MB.');
@@ -305,7 +324,7 @@ async function startRecording() {
 function resetRecordButton() { if ($('#record-audio')) { $('#record-audio').disabled = false; $('#record-audio').innerHTML = `${icon('mic')}Audio`; } }
 async function stopRecording() { if (recorder?.state === 'recording') { recorder.stop(); await recordingPromise; } }
 
-function showHelp(){openDialog(`${dialogHeader('About this demo')}<div class="dialog-body"><p>Thought Mosaic is a local wireframe demo. Records stay in this browser. Export a backup from Profile → Data and privacy before clearing site data.</p><p>AI links are a local shared-tag demonstration. Cloud sync is not connected.</p><button class="btn" data-dialog="close">Done</button></div>`);}
+function showHelp(){openDialog(`${dialogHeader('About this demo')}<div class="dialog-body"><p>Thought Mosaic is a local high-fidelity demo. Records stay in this browser. Export a backup from Profile → Data and privacy before clearing site data.</p><p>AI links are a local shared-tag demonstration. Cloud sync is not connected.</p><button class="btn" data-dialog="close">Done</button></div>`);}
 async function exportBackup() {
   if (state.recording) await stopRecording();
   if (state.view === 'editor') await persistDraft();
@@ -330,12 +349,15 @@ app.addEventListener('click', async event => {
   const action = button.dataset.action;
   try {
     switch (action) {
+      case 'detail-actions': showDetailActions(); break;
+      case 'untagged': state.untaggedOnly=true;state.tagOverview=false;state.tag='';state.query='';render();break;
+      case 'untagged-back':state.untaggedOnly=false;state.tagOverview=true;render();break;
       case 'add-to-board': showAddToBoard(); break;
       case 'more-materials': showMaterials(); break;
       case 'find-filter': showFindFilter(); break;
-      case 'clear-find-filters': state.favoritesOnly=false;state.since=null;state.category='';state.tag='';state.query='';state.tagOverview=false;render();renderCards();break;
+      case 'clear-find-filters': state.favoritesOnly=false;state.recentlyViewed=false;state.dateRangeLabel=null;state.since=null;state.category='';state.tag='';state.query='';state.tagOverview=false;render();renderCards();break;
       case 'find-layout': state.layout=button.dataset.layout; state.tagOverview=false; render();renderCards();break;
-      case 'find-all-tags': state.tagMenu=!state.tagMenu;render();break;
+      case 'find-all-tags': state.tag='';state.untaggedOnly=false;state.tagOverview=true;state.query='';render();break;
       case 'close-tag-menu': state.tagMenu=false;render();break;
       case 'select-tag-menu': state.tag=button.dataset.tag;state.tagOverview=!state.tag;state.tagMenu=false;render();renderCards();break;
       case 'show-all-records': state.tagOverview=false;render();renderCards();break;
@@ -353,7 +375,7 @@ app.addEventListener('click', async event => {
       case 'tab': await requestExit(async () => { await refresh(); if (button.dataset.view==='library') {await goLibrary('all');state.tagOverview=true;render();} else { state.view=button.dataset.view; render(); window.scrollTo(0,0); } }); break;
       case 'edit-home-tags': openHomeTags(true); break;
       case 'all-home-tags': openHomeTags(false); break;
-      case 'home-tag': state.favoritesOnly=false;state.since=null;await goLibrary('all',button.dataset.tag);state.homeTagRoute=true;render(); break;
+      case 'home-tag': state.favoritesOnly=false;state.recentlyViewed=false;state.dateRangeLabel=null;state.since=null;await goLibrary('all',button.dataset.tag);state.homeTagRoute=true;render(); break;
       case 'home-tag-back': state.view='home';state.homeTagRoute=false;render();break;
       case 'category': await requestExit(() => goLibrary('all', '', button.dataset.category)); break;
       case 'new-category': await requestExit(() => openEditor({...newNote(),category:state.category || 'daily'})); break;
@@ -369,17 +391,18 @@ app.addEventListener('click', async event => {
         const n = (state.filter === 'drafts' ? state.drafts : state.notes).find(n => n.id === button.dataset.id);
         const draft = state.drafts.find(d => d.id === n.id);
         if (state.filter === 'drafts') await openEditor(n,n.baseUpdatedAt);
-        else if (!draft) { state.detailReturn=state.view;state.note=structuredClone(n); state.view='detail'; render(); window.scrollTo(0,0); }
+        else if (!draft) { await showSavedDetail(n.id,state.view); }
         else { await openEditor(draft, draft.baseUpdatedAt); notify('Unsaved edits were restored from a draft.'); }
         break;
       }
       case 'exit': await requestExit(); break;
-      case 'review': if(hasContent(state.note)&&!state.busy&&!state.recording){await persistDraft();state.view='review';render();} break;
+      case 'review': await save();break;
       case 'review-back': state.view='editor';render();break;
       case 'detail-back': state.view=state.detailReturn||'library';render();break;
       case 'save': await save(); break;
       case 'finish-typing': $('#thought').blur(); button.focus(); break;
       case 'tags': openTags(); break;
+      case 'choose-table': showTablePicker(); break;
       case 'add-image': $('#thought').blur(); $('#image-picker').click(); break;
       case 'remove-attachment': state.note.attachments = state.note.attachments.filter(a => a.id !== button.dataset.id); renderAttachments(); updateSave(); scheduleDraft(); break;
       case 'record': await startRecording(); break;
@@ -434,7 +457,7 @@ app.addEventListener('click', async event => {
 
 document.addEventListener('keydown', event => {
   if (event.isComposing || dialog.open) return;
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && ['editor','review'].includes(state.view)) { event.preventDefault(); if(state.view==='review')save();else if(hasContent(state.note)&&!state.busy&&!state.recording)persistDraft().then(()=>{state.view='review';render();}).catch(report); }
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && ['editor','review'].includes(state.view)) { event.preventDefault(); save(); }
   if (event.key === 'Escape' && ['editor','review'].includes(state.view)) { event.preventDefault(); requestExit().catch(report); }
 });
 window.addEventListener('beforeunload', event => { if (pendingDraft || state.busy || state.recording) { event.preventDefault(); event.returnValue = ''; } });
@@ -446,19 +469,41 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 try { await seedWireframeExamples(); await refresh(); const entry = new URL(location.href).searchParams.get('entry'); if (ENTRY_PLANS[entry]) await openEntries(entry); else { render(); renderCards(); } } catch (error) { state.storageError = 'Browser storage is unavailable. Allow this site to save local data and reopen it.'; render(); report(error); }
 
 function showFindFilter() {
-  openDialog(`${dialogHeader('Filter records')}<form class="dialog-body" id="find-filter-form"><label class="filter-check"><input name="favorites" type="checkbox" ${state.favoritesOnly?'checked':''}>Favorites only</label><label class="category-picker">Category<select name="category"><option value="">All categories</option>${CATEGORIES.map(c=>`<option value="${c.id}" ${state.category===c.id?'selected':''}>${c.title}</option>`).join('')}</select></label><label class="filter-check"><input name="recent" type="checkbox" ${state.since?'checked':''}>Last 7 days</label><button class="btn primary" type="submit">Apply filters</button></form>`);
-  $('#find-filter-form').onsubmit=event=>{event.preventDefault();const data=new FormData(event.currentTarget);state.favoritesOnly=data.has('favorites');state.category=data.get('category');state.since=data.has('recent')?new Date(Date.now()-7*86400000).toISOString():null;state.tagOverview=false;closeDialog();render();renderCards();};
-}
-function openDetailTags() {
-  const note=state.notes.find(n=>n.id===state.note.id);
-  openDialog(`${dialogHeader('Edit tags')}<form class="dialog-body" id="detail-tags-form"><p>Separate tags with commas.</p><input class="tag-search" name="tags" aria-label="RecordTags" value="${esc(note.tags.join(', '))}"><button class="btn primary" type="submit">Save tags</button></form>`);
-  $('#detail-tags-form').onsubmit=async event=>{event.preventDefault();try{const tags=new FormData(event.currentTarget).get('tags').split(/[,，]/);await updateNoteMetadata(note.id,{tags});await refresh();state.note=structuredClone(state.notes.find(n=>n.id===note.id));closeDialog();render();channel?.postMessage('changed');}catch(error){report(error);}};
+ let selectedDate=state.dateRangeLabel||'Any time', starred=state.favoritesOnly, recently=state.recentlyViewed;
+ function sheet(){
+  openDialog(`${dialogHeader('Filter records')}<form class="dialog-body" id="find-filter-form"><button class="filter-row" id="choose-filter-date" type="button"><strong>Date</strong><span>${esc(selectedDate)}</span><i>›</i></button><label class="filter-row"><strong>Recently viewed</strong><input class="filter-toggle" name="recently" type="checkbox" ${recently?'checked':''}></label><label class="filter-row"><strong>Starred</strong><input class="filter-toggle" name="starred" type="checkbox" ${starred?'checked':''}></label><div class="filter-buttons"><button class="btn" id="clear-record-filters" type="button">Clear</button><button class="btn primary" type="submit">Apply</button></div></form>`,{className:'final-sheet filter-sheet'});
+  $('#choose-filter-date').onclick=()=>{const data=new FormData($('#find-filter-form'));starred=data.has('starred');recently=data.has('recently');dateSheet();};
+  $('#clear-record-filters').onclick=()=>{selectedDate='Any time';starred=false;recently=false;sheet();};
+  $('#find-filter-form').onsubmit=e=>{e.preventDefault();const data=new FormData(e.currentTarget);state.favoritesOnly=data.has('starred');state.recentlyViewed=data.has('recently');state.dateRangeLabel=selectedDate;const day=new Date();day.setHours(0,0,0,0);if(selectedDate==='Last 7 days')day.setDate(day.getDate()-6);if(selectedDate==='Last 30 days')day.setDate(day.getDate()-29);state.since=selectedDate==='Any time'?null:day.toISOString();state.category='';state.tagOverview=false;closeDialog();render();};
+ }
+ function dateSheet(){let pending=selectedDate;const draw=()=>{
+  openDialog(`${dialogHeader('Date range')}<div class="dialog-body"><p>Choose when a record was created.</p><div class="date-range-options">${['Any time','Today','Last 7 days','Last 30 days'].map(label=>`<button class="filter-row ${pending===label?'selected':''}" data-date-range="${label}" aria-pressed="${pending===label}">${label}<span>${pending===label?'✓':''}</span></button>`).join('')}</div><div class="filter-buttons"><button class="btn" id="cancel-date-range">Cancel</button><button class="btn primary" id="apply-date-range">Apply</button></div></div>`,{className:'final-sheet date-range-sheet',onCancel:sheet});
+  dialog.querySelectorAll('[data-date-range]').forEach(b=>b.onclick=()=>{pending=b.dataset.dateRange;dialog.querySelectorAll('[data-date-range]').forEach(v=>{v.classList.toggle('selected',v===b);v.setAttribute('aria-pressed',String(v===b));v.querySelector('span').textContent=v===b?'✓':'';});});$('#cancel-date-range').onclick=sheet;$('#apply-date-range').onclick=()=>{selectedDate=pending;sheet();};$('#dialog [data-dialog="close"]').onclick=e=>{e.stopPropagation();sheet();};
+ };draw();}sheet();
 }
 
+function openDetailTags() {
+  const id=state.note.id;openTags(async tags=>{await updateNoteMetadata(id,{tags});await refresh();state.note=structuredClone(state.notes.find(n=>n.id===id));closeDialog();render();channel?.postMessage('changed');});
+}
+function showDetailActions(){
+  openDialog(`${dialogHeader('Add record')}<div class="dialog-body record-actions"><button class="btn" id="detail-add-text">Add text</button><button class="btn" id="detail-edit-tags">Edit tags</button><button class="btn" id="detail-add-board">Add to board</button><button class="btn primary" id="detail-delete">Delete record</button></div>`,{className:'record-action-dialog'});
+  $('#detail-add-text').onclick=async()=>{const n=state.notes.find(n=>n.id===state.note.id);closeDialog();await openEditor(n,n.updatedAt);};
+  $('#detail-edit-tags').onclick=openDetailTags;$('#detail-add-board').onclick=showAddToBoard;$('#detail-delete').onclick=()=>removeRecord(state.note.id).catch(report);
+}
+async function removeRecord(id){await deleteNote(id);await refresh();closeDialog();if(state.view==='detail')state.view=state.detailReturn||'library';render();channel?.postMessage('changed');notify('Moved to Recently deleted',async()=>{await restoreNote(id);await refresh();render();channel?.postMessage('changed');});}
+
+function showTablePicker(){
+ if(state.note.table?.length){document.querySelector('.note-table input')?.focus();return;}
+ let selected=0;const sizes=[[2,2],[3,3],[3,4]];
+ openDialog(`${dialogHeader('Insert table')}<div class="dialog-body"><div class="table-presets">${sizes.map(([rows,cols],i)=>`<button data-table-preset="${i}" aria-pressed="${i===selected}" class="${i===selected?'selected':''}"><span class="preset-grid" style="grid-template-columns:repeat(${cols},1fr)">${'<i></i>'.repeat(rows*cols)}</span><span>${rows} × ${cols}</span></button>`).join('')}</div><p class="dialog-label">Preview</p><div id="table-preset-preview"></div><button class="btn primary" id="insert-table">Insert table</button></div>`,{className:'final-sheet table-picker-sheet'});
+ const preview=()=>{const [rows,cols]=sizes[selected];$('#table-preset-preview').innerHTML=`<div class="preset-grid" style="grid-template-columns:repeat(${cols},1fr)">${'<i></i>'.repeat(rows*cols)}</div>`;document.querySelectorAll('[data-table-preset]').forEach(button=>{const chosen=Number(button.dataset.tablePreset)===selected;button.classList.toggle('selected',chosen);button.setAttribute('aria-pressed',chosen);});};
+ document.querySelectorAll('[data-table-preset]').forEach(button=>button.onclick=()=>{selected=Number(button.dataset.tablePreset);preview();});
+ $('#insert-table').onclick=()=>{const [rows,cols]=sizes[selected];state.note.table=Array.from({length:rows},()=>Array(cols).fill(''));closeDialog();render();scheduleDraft();document.querySelector('.note-table input')?.focus();};preview();
+}
 function showMaterials() {
   if (state.busy || state.recording) { notify('Finish processing or recording before continuing.'); return; }
   document.activeElement?.blur();
-  openDialog(`${dialogHeader('Add')}<div class="material-grid">${[['image','Image','Image'],['camera','Camera','Camera'],['sketch','Sketch','Pen'],['table','Table','Table'],['file','Files','Folder'],['scan','Scan','Scan'],['ocr','Extract text','Text']].map(([id,label,asset])=>`<button data-material="${id}">${designIcon('EditorAddIcon'+asset)}${label}</button>`).join('')}</div>`);
+  openDialog(`${dialogHeader('Add')}<div class="material-grid">${[['image','Photos','Image'],['camera','Camera','Camera'],['sketch','Sketch','Pen'],['table','Table','Table'],['file','Files','Folder'],['scan','Scan','Scan'],['ocr','Extract text','Text']].map(([id,label,asset])=>`<button data-material="${id}">${hifiIcon('679-5428','imgIcon'+asset)}${label}</button>`).join('')}</div>`,{className:'final-sheet materials-sheet'});
   dialog.querySelectorAll('[data-material]').forEach(button=>button.onclick=async()=>{
     const kind=button.dataset.material;closeDialog();
     if(kind==='image') $('#image-picker').click();
@@ -466,7 +511,7 @@ function showMaterials() {
     if(kind==='scan') { await openCamera(); if($('#dialog-title')) $('#dialog-title').textContent='Scan'; if($('#camera-status')) $('#camera-status').textContent='Place the document flat and take a photo. Use Extract text to recognize its contents.'; }
     if(kind==='file') $('#document-picker').click();
     if(kind==='ocr') $('#ocr-picker').click();
-    if(kind==='table') { state.note.table ||= [['',''],['','']]; render(); scheduleDraft(); }
+    if(kind==='table') showTablePicker();
     if(kind==='sketch') openSketch({openDialog,closeDialog,dialogHeader,save:blob=>{state.note.attachments.push({id:crypto.randomUUID(),kind:'drawing',name:'Sketch.png',blob});renderAttachments();updateSave();scheduleDraft();}});
   });
 }
@@ -482,15 +527,19 @@ $('#ocr-picker').onchange=async event=>{
 };
 
 function showAddToBoard(){
- openDialog(`${dialogHeader('Add to board')}<div class="dialog-body">${state.boards.map(b=>`<button class="import-record" data-add-board="${b.id}">${esc(b.title)} ${b.cards.some(c=>c.noteID===state.note.id)?'✓':''}</button>`).join('')}<form id="new-board-note"><input class="tag-search" name="name" placeholder="New board name" aria-label="New board name" required><button class="btn primary">Create and add</button></form></div>`);
- document.querySelectorAll('[data-add-board]').forEach(b=>b.onclick=async()=>{try{await changeBoard(b.dataset.addBoard,x=>addBoardCard(x,state.note.id));await refresh();closeDialog();notify('Added to board');}catch(e){report(e);}});
- $('#new-board-note').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.currentTarget).get('name').trim();if(!name)return;try{await updateWorkspace(w=>w.boards.push(addBoardCard(newBoard(name),state.note.id)));await refresh();closeDialog();notify('Board created and record added');}catch(e){report(e);}};
+ let selected='',query='';
+ openDialog(`${dialogHeader('Add to board')}<div class="dialog-body"><input class="tag-search" id="add-board-search" placeholder="Search boards" aria-label="Search boards"><p class="dialog-label">Your boards</p><div class="board-choices" id="board-choices"></div><button class="btn primary" id="confirm-add-board" disabled>Add to board</button><button class="text-button" id="create-board-from-record">+ New board</button></div>`,{className:'final-sheet board-picker-dialog'});
+ const draw=()=>{$('#board-choices').innerHTML=state.boards.filter(b=>b.title.toLowerCase().includes(query.toLowerCase())).map(b=>`<button class="chip ${selected===b.id?'selected':''}" data-add-board="${b.id}" aria-pressed="${selected===b.id}">${selected===b.id?icon('check'):''}${esc(b.title)}</button>`).join('')||'<p>No boards found.</p>';$('#confirm-add-board').disabled=!selected;dialog.querySelectorAll('[data-add-board]').forEach(b=>b.onclick=()=>{selected=b.dataset.addBoard;draw();});};
+ $('#add-board-search').oninput=e=>{query=e.target.value;draw();};
+ const add=async(id)=>{const board=state.boards.find(b=>b.id===id);await changeBoard(id,b=>addBoardCard(b,state.note.id));await refresh();openDialog(`${dialogHeader('Added to board')}<div class="dialog-body"><p>Added to ${esc(board.title)}.</p><button class="btn primary" id="added-board-done">Back to Find</button></div>`,{className:'board-added-dialog'});$('#added-board-done').onclick=()=>{closeDialog();state.view='library';state.tagOverview=true;state.untaggedOnly=false;state.tag='';state.query='';state.filter='all';state.category='';state.favoritesOnly=false;state.recentlyViewed=false;state.dateRangeLabel=null;state.since=null;render();};};
+ $('#confirm-add-board').onclick=async()=>{const button=$('#confirm-add-board');button.disabled=true;try{await add(selected);}catch(error){button.disabled=false;report(error);}};
+ $('#create-board-from-record').onclick=()=>{openDialog(`${dialogHeader('New board')}<form class="dialog-body" id="new-board-note"><input class="tag-search" name="name" placeholder="New board name" aria-label="New board name" required maxlength="80"><button class="btn primary">Create and add</button></form>`);$('#new-board-note').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.currentTarget).get('name').trim();if(!name)return;try{const board=newBoard(name);await updateWorkspace(w=>w.boards.push(board));await refresh();await add(board.id);}catch(error){report(error);}};};draw();
 }
 
 let holdTimer;app.addEventListener('contextmenu',e=>{const c=e.target.closest('[data-record-menu]');if(c){e.preventDefault();recordMenu(c.dataset.recordMenu);}});
 app.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-record-menu]');if(c)holdTimer=setTimeout(()=>recordMenu(c.dataset.recordMenu),600);});
 for(const event of ['pointerup','pointercancel','pointermove'])app.addEventListener(event,()=>clearTimeout(holdTimer));
-function recordMenu(id){const n=state.notes.find(n=>n.id===id);if(!n)return;openDialog(`${dialogHeader('Record actions')}<div class="dialog-body record-actions"><button id="action-favorite" class="btn">${designIcon('ActionIconStar')}${n.isFavorite?'Remove favorite':'Favorite record'}</button><button id="action-tag" class="btn">${designIcon('ActionIconTag')}Edit tags</button><button id="action-delete" class="btn">${designIcon('ActionIconTrash')}Delete record</button></div>`);$('#action-favorite').onclick=async()=>{await updateNoteMetadata(id,{isFavorite:!n.isFavorite});await refresh();closeDialog();render();};$('#action-tag').onclick=()=>{state.note=structuredClone(n);openDetailTags();};$('#action-delete').onclick=async()=>{await deleteNote(id);await refresh();closeDialog();render();notify('Moved to Recently deleted');};}
+function recordMenu(id){const n=state.notes.find(n=>n.id===id);if(!n)return;openDialog(`${dialogHeader('Record actions')}<div class="dialog-body record-actions"><button id="action-favorite" class="btn">${designIcon('ActionIconStar')}${n.isFavorite?'Remove favorite':'Favorite record'}</button><button id="action-tag" class="btn">${designIcon('ActionIconTag')}Edit tags</button><button id="action-delete" class="btn">${designIcon('ActionIconTrash')}Delete record</button></div>`);$('#action-favorite').onclick=async()=>{await updateNoteMetadata(id,{isFavorite:!n.isFavorite});await refresh();closeDialog();render();};$('#action-tag').onclick=()=>{state.note=structuredClone(n);openDetailTags();};$('#action-delete').onclick=async()=>{await removeRecord(id);};}
 
 app.addEventListener('contextmenu',e=>{if(e.target.closest('.category-new')){e.preventDefault();openDialog(`${dialogHeader('Quick capture demo')}<div class="dialog-body">${ENTRY_ORDER.map(id=>`<button class="btn" data-quick-plan="${id}">${ENTRY_PLANS[id].code} · ${ENTRY_PLANS[id].title}</button>`).join('')}</div>`);document.querySelectorAll('[data-quick-plan]').forEach(b=>b.onclick=()=>{closeDialog();openEntries(b.dataset.quickPlan);});}});
 

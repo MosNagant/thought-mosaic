@@ -71,6 +71,7 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
     public var category: MosaicCategory?
     public var isFavorite: Bool?
     public var deletedAt: Date?
+    public var lastViewedAt: Date?
     public var titleText: String?
     public var textStyle: MosaicTextStyle?
     public var checklist: [MosaicChecklistItem]?
@@ -99,7 +100,7 @@ public struct MosaicNote: Codable, Identifiable, Equatable, Sendable {
     public var title: String {
         if let title = titleText?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return title }
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? (checklist?.first(where: { !$0.text.isEmpty })?.text ?? table?.flatMap { $0 }.first(where: { !$0.isEmpty }) ?? attachments.first?.label ?? "Idea record") : value
+        return value.isEmpty ? (checklist?.first(where: { !$0.text.isEmpty })?.text ?? table?.flatMap { $0 }.first(where: { !$0.isEmpty }) ?? attachments.first?.label ?? "Idea record") : String(value.split(whereSeparator: \.isNewline).first?.prefix(80) ?? "")
     }
 
     public static func normalizedTags(_ values: [String]) -> [String] {
@@ -159,6 +160,7 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
         guard value.hasContent else { throw MosaicError.emptyNote }
         customTags = allTags
         var note = value
+        note.lastViewedAt = notes.first(where: { $0.id == note.id })?.lastViewedAt ?? note.lastViewedAt
         note.updatedAt = now
         note.tags = MosaicNote.normalizedTags(note.tags)
         customTags = MosaicNote.normalizedTags((customTags ?? []) + note.tags)
@@ -174,6 +176,13 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
         for i in (additionalDrafts ?? []).indices where additionalDrafts?[i].id == id { additionalDrafts?[i].isFavorite = favorite }
     }
 
+    public mutating func markViewed(_ id: UUID, now: Date = Date()) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].lastViewedAt = now
+        if draft?.id == id { draft?.lastViewedAt = now }
+        for i in (additionalDrafts ?? []).indices where additionalDrafts?[i].id == id { additionalDrafts?[i].lastViewedAt = now }
+    }
+
     public mutating func setTags(_ tags: [String], for id: UUID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         customTags = allTags
@@ -184,21 +193,41 @@ public struct MosaicArchive: Codable, Equatable, Sendable {
     }
 }
 
+public enum MosaicDateRange: String, CaseIterable, Sendable {
+    case anyTime = "Any time", today = "Today", last7Days = "Last 7 days", last30Days = "Last 30 days"
+}
+
 public struct MosaicNoteFilter: Sendable {
     public var query = ""
     public var tag: String?
     public var category: MosaicCategory?
     public var favoritesOnly = false
+    public var recentlyViewedOnly = false
     public var since: Date?
+    /// Exclusive upper bound prevents tomorrow's records from appearing in a calendar-day range.
+    public var before: Date?
+    public var dateRange: MosaicDateRange = .anyTime
+    public var dateRangeLabel: String { dateRange.rawValue }
     public init() {}
+    public mutating func applyDateRange(_ range: MosaicDateRange, now: Date = Date(), calendar: Calendar = .current) {
+        dateRange = range
+        guard range != .anyTime else { since = nil; before = nil; return }
+        let today = calendar.startOfDay(for: now)
+        let days = range == .today ? 0 : (range == .last7Days ? 6 : 29)
+        since = calendar.date(byAdding: .day, value: -days, to: today)
+        before = calendar.date(byAdding: .day, value: 1, to: today)
+    }
     public func matches(_ note: MosaicNote) -> Bool {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let searchable = [note.titleText ?? "", note.text, note.tags.joined(separator: " "), (note.checklist ?? []).map(\.text).joined(separator: " "), (note.table ?? []).flatMap { $0 }.joined(separator: " ")].joined(separator: " ")
         return (query.isEmpty || searchable.localizedCaseInsensitiveContains(query))
+            && note.deletedAt == nil
             && (tag == nil || note.tags.contains { $0.caseInsensitiveCompare(tag!) == .orderedSame })
             && (category == nil || note.resolvedCategory == category)
             && (!favoritesOnly || note.isFavorite == true)
+            && (!recentlyViewedOnly || note.lastViewedAt.map { $0 >= Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date()))! && $0 <= Date() } == true)
             && (since == nil || note.createdAt >= since!)
+            && (before == nil || note.createdAt < before!)
     }
 }
 

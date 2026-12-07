@@ -26,7 +26,19 @@ public struct MosaicBoard: Codable, Identifiable, Equatable, Sendable {
     public init(title: String, detail: String = "") { self.title = title; self.detail = detail }
     public mutating func add(_ noteID: UUID) {
         guard !cards.contains(where: { $0.noteID == noteID }) else { return }
-        cards.append(.init(noteID: noteID, x: 105 + Double(cards.count % 3) * 210, y: 90 + Double(cards.count / 3) * 180)); updatedAt = Date()
+        // Keep every existing placement. New cards use the first free slot and leave the canvas actions clear.
+        let blockers = cards.map { (x: max(0, $0.x), y: max(0, $0.y), width: 128.0, height: 94.0) }
+            + [(x: 0.0, y: 170.0, width: 362.0, height: 200.0)]
+        for row in 0...(cards.count + 12) {
+            let y = 12 + Double(row) * 118
+            for x in [12.0, 222.0] {
+                let occupied = blockers.contains { other in
+                    x < other.x + other.width + 12 && x + 128 + 12 > other.x
+                        && y < other.y + other.height + 12 && y + 94 + 12 > other.y
+                }
+                if !occupied { cards.append(.init(noteID: noteID, x: x, y: y)); updatedAt = Date(); return }
+            }
+        }
     }
     public func demoSuggestions(notes: [MosaicNote]) -> [MosaicConnection] {
         let members = cards.compactMap { card in notes.first { $0.id == card.noteID } }
@@ -91,6 +103,26 @@ public extension MosaicArchive {
         customTags = tags(customTags ?? [])
         if let selected = homeTags { homeTags = tags(selected) }
     }
+
+    /// Apply an edit session against the original tag names, so A→B and B→C
+    /// keep A's records in B instead of accidentally moving both groups into C.
+    mutating func renameTags(_ replacements: [String: String]) {
+        let changes = replacements.keys.sorted().compactMap { old -> (old: String, new: String)? in
+            guard let value = replacements[old], let new = MosaicNote.normalizedTags([value]).first else { return nil }
+            return (old, new)
+        }
+        func tags(_ values: [String]) -> [String] {
+            MosaicNote.normalizedTags(values.map { tag in
+                changes.first { tag.caseInsensitiveCompare($0.old) == .orderedSame }?.new ?? tag
+            })
+        }
+        for i in notes.indices { notes[i].tags = tags(notes[i].tags) }
+        for i in (trash ?? []).indices { let value = tags(trash?[i].tags ?? []); trash?[i].tags = value }
+        if draft != nil { let value = tags(draft?.tags ?? []); draft?.tags = value }
+        for i in (additionalDrafts ?? []).indices { let value = tags(additionalDrafts?[i].tags ?? []); additionalDrafts?[i].tags = value }
+        customTags = tags(customTags ?? [])
+        if let selected = homeTags { homeTags = tags(selected) }
+    }
 }
 
 /// First-launch wireframe examples. Existing archives are never replaced.
@@ -110,6 +142,17 @@ public extension MosaicArchive {
             board.createdAt = now.addingTimeInterval(-Double(index)*86400);board.updatedAt=now.addingTimeInterval(-Double(index))
             if index == 1 { board.cards=result.notes.enumerated().map { i,n in .init(noteID:n.id,x:positions[i].0,y:positions[i].1) };board.connections=[.init(from:result.notes[0].id,to:result.notes[2].id,reason:"Composition"),.init(from:result.notes[1].id,to:result.notes[2].id,reason:"Visual style"),.init(from:result.notes[2].id,to:result.notes[3].id,reason:"Color"),.init(from:result.notes[2].id,to:result.notes[4].id,reason:"Lighting")] }
             return board
+        }
+        let untaggedExamples = [
+            ("A quieter bus stop", "At the bus stop, the timetable was easier to read from across the street than from the bench.\n\nUp close, every route had the same weight. What if the next departure was the only line in bold?\n\nTry two versions on paper tomorrow."),
+            ("The corner bookshop", "A handwritten sign in the window caught my eye."),
+            ("Print test", "Try the same photograph on uncoated paper."),
+            ("Morning light", "The shadow crossed two tiles in ten minutes.")
+        ]
+        result.notes += untaggedExamples.enumerated().map { index, example in
+            var note = MosaicNote(text: example.1, createdAt: now.addingTimeInterval(Double(-index) * 86400))
+            note.titleText = example.0
+            return note
         }
         result.customTags=["Poster","Colors","Shows","Typography","Photography","Sketches"]
         result.profile=MosaicProfile();return result

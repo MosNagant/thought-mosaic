@@ -9,8 +9,22 @@ xcuserdata/
 *.dmg
 .tools/
 artifacts/
+# Local deliverables, device backups, signing exports and presentation builds.
+/output/
+/tmp/
+/.ppt-revision-build/
+/.ppt-revision-source/
+__pycache__/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p12
+.env*
+!.env.example
 # Generated browser OCR runtime; recreate from the pinned SHA-256 manifest.
 web/dist/vendor/ocr/*.wasm.js
 web/dist/vendor/ocr/*.traineddata.gz
 web/dist/vendor/ocr/tesseract.min.js
 web/dist/vendor/ocr/worker.min.js
+# Generated from the pinned Google Fonts revision by web/scripts/setup_fonts.py.
+web/dist/assets/fonts/NotoSansSC.ttf

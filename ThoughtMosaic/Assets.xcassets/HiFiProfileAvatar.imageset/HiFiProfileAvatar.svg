@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="116" height="116" viewBox="0 0 116 116" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Avatar placeholder">
+<rect width="116" height="116" rx="58" fill="white"/>
+<circle id="Ellipse" cx="58" cy="38.28" r="15.08" fill="#121011"/>
+<g id="Frame" clip-path="url(#clip0_0_77)">
+<path id="Vector" d="M28.0938 93.96C28.0938 54.52 87.9062 54.52 87.9062 93.96H28.0938Z" fill="#121011"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_77">
+<rect width="63.8" height="39.44" fill="white" transform="translate(26.1 54.52)"/>
+</clipPath>
+</defs>
+</svg>

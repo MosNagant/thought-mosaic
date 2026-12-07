@@ -6,6 +6,7 @@ final class ShareViewController: UIViewController {
     private var loadingTask: Task<Void, Never>?
     override func viewDidLoad() {
         super.viewDidLoad()
+        MosaicFont.register()
         let model = ShareCaptureModel()
         let root = ShareCaptureView(model: model, close: { [weak self] in
             self?.loadingTask?.cancel()

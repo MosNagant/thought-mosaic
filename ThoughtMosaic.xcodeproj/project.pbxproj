@@ -326,9 +326,10 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaic/Info.plist";
 				CODE_SIGN_ENTITLEMENTS = "ThoughtMosaic/ThoughtMosaic.entitlements";
@@ -349,9 +350,10 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaic/Info.plist";
 				CODE_SIGN_ENTITLEMENTS = "ThoughtMosaic/ThoughtMosaic.entitlements";
@@ -429,8 +431,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicWidget/Info.plist";
@@ -453,8 +455,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicWidget/Info.plist";
@@ -528,9 +530,19 @@
 			path = "ThoughtMosaicShare/ThoughtMosaicShare.entitlements";
 			sourceTree = "SOURCE_ROOT";
 		};
+		7752DB4579351286C46409C0 = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "folder.assetcatalog";
+			path = "ThoughtMosaicShare/Assets.xcassets";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C92994AB70DC7762E4E40BB3 = {
+			isa = "PBXBuildFile";
+			fileRef = "7752DB4579351286C46409C0";
+		};
 		B698A2FFDF74EDC80CECD0DF = {
 			isa = "PBXGroup";
-			children = ("FC5CB5CC0498D58DB8FF2113", "BA216811E6C09945DC0873CB", "CEC7FE341578858BDF1E8440",);
+			children = ("FC5CB5CC0498D58DB8FF2113", "BA216811E6C09945DC0873CB", "CEC7FE341578858BDF1E8440", "7752DB4579351286C46409C0",);
 			name = "ThoughtMosaicShare";
 			sourceTree = "<group>";
 		};
@@ -553,6 +565,12 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		242770934F59A45227B127C1 = {
+			isa = "PBXResourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = ("C92994AB70DC7762E4E40BB3",);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		37B4E94FCBEEE0D60E74875A = {
 			isa = "XCBuildConfiguration";
 			buildSettings = {
@@ -564,8 +582,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicShare/Info.plist";
@@ -589,8 +607,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
 				GENERATE_INFOPLIST_FILE = "NO";
 				INFOPLIST_FILE = "ThoughtMosaicShare/Info.plist";
@@ -611,7 +629,7 @@
 		961ACA1397F379438A4FB0E0 = {
 			isa = "PBXNativeTarget";
 			buildConfigurationList = "31A01B92C7F6EB47DC5415A9";
-			buildPhases = ("0108401B030504C5C81B07A5", "90BE83CA4CA489DE104A76FA",);
+			buildPhases = ("0108401B030504C5C81B07A5", "90BE83CA4CA489DE104A76FA", "242770934F59A45227B127C1",);
 			buildRules = ();
 			dependencies = ();
 			name = "ThoughtMosaicShare";
@@ -687,8 +705,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				GENERATE_INFOPLIST_FILE = "YES";
 				TEST_TARGET_NAME = "ThoughtMosaic";
@@ -709,8 +727,8 @@
 				CODE_SIGN_STYLE = "Automatic";
 				SDKROOT = "iphoneos";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				CURRENT_PROJECT_VERSION = "1";
-				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = "5";
+				MARKETING_VERSION = "1.2.2";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
 				GENERATE_INFOPLIST_FILE = "YES";
 				TEST_TARGET_NAME = "ThoughtMosaic";

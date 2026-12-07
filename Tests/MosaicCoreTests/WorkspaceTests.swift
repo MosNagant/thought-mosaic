@@ -2,6 +2,63 @@ import XCTest
 @testable import MosaicCore
 
 final class WorkspaceTests: XCTestCase {
+    func testBatchTagRenameDoesNotCascadeAcrossGroups() {
+        let a = MosaicNote(text: "Originally A", tags: ["A"])
+        let b = MosaicNote(text: "Originally B", tags: ["B"])
+        let c = MosaicNote(text: "Originally C", tags: ["C"])
+        var archive = MosaicArchive()
+        archive.notes = [a, b, c]
+        archive.customTags = ["A", "B", "C"]
+        archive.homeTags = ["A", "B"]
+        archive.draft = MosaicNote(text: "Draft A", tags: ["A"])
+        archive.additionalDrafts = [MosaicNote(text: "Draft B", tags: ["B"])]
+        archive.trash = [MosaicNote(text: "Deleted shared reference", tags: ["A", "B"])]
+
+        archive.renameTags(["A": "B", "B": "C"])
+
+        XCTAssertEqual(archive.records(tag: "B").map(\.id), [a.id])
+        XCTAssertEqual(Set(archive.records(tag: "C").map(\.id)), [b.id, c.id])
+        XCTAssertEqual(archive.homeTags, ["B", "C"])
+        XCTAssertEqual(archive.customTags, ["B", "C"])
+        XCTAssertEqual(archive.draft?.tags, ["B"])
+        XCTAssertEqual(archive.additionalDrafts?.first?.tags, ["C"])
+        XCTAssertEqual(archive.trash?.first?.tags, ["B", "C"])
+        XCTAssertEqual(archive.notes.map(\.updatedAt), [a.updatedAt, b.updatedAt, c.updatedAt])
+    }
+
+    func testBatchTagRenameSupportsSwapsAndIgnoresBlankNames() {
+        var archive = MosaicArchive()
+        archive.notes = [MosaicNote(text: "A", tags: ["A"]), MosaicNote(text: "B", tags: ["B"])]
+        archive.homeTags = ["A", "B"]
+        archive.renameTags(["a": " B ", "b": "A"])
+        XCTAssertEqual(archive.notes[0].tags, ["B"])
+        XCTAssertEqual(archive.notes[1].tags, ["A"])
+        XCTAssertEqual(archive.homeTags, ["B", "A"])
+        archive.renameTags(["A": " \n "])
+        XCTAssertEqual(archive.notes[1].tags, ["A"])
+        archive.renameTag("A", to: nil)
+        XCTAssertEqual(archive.notes[1].tags, [])
+        XCTAssertEqual(archive.homeTags, ["B"])
+    }
+
+    func testDenseBoardAddsWithoutOverlapsOrMovingExistingLayout() {
+        var board = MosaicArchive.wireframeExamples().boards![1]
+        let original = board.cards
+        for _ in 0..<20 { board.add(UUID()) }
+        XCTAssertEqual(Array(board.cards.prefix(original.count)), original)
+        for index in original.count..<board.cards.count {
+            let added = board.cards[index]
+            for previous in board.cards.prefix(index) {
+                let overlaps = added.x < previous.x + 128 + 12 && added.x + 128 + 12 > previous.x
+                    && added.y < previous.y + 94 + 12 && added.y + 94 + 12 > previous.y
+                XCTAssertFalse(overlaps)
+            }
+            XCTAssertTrue(added.y + 94 + 12 <= 170 || added.y >= 382)
+        }
+        XCTAssertGreaterThan(board.cards.last!.y, 430)
+        let count = board.cards.count; board.add(board.cards[0].noteID)
+        XCTAssertEqual(board.cards.count, count)
+    }
     func testBoardLinksExplainOnlySharedTagsAndAvoidDuplicates() {
         var a = MosaicNote(text: "Poster", tags: ["Colors"]); a.isFavorite = true
         let b = MosaicNote(text: "Paint", tags: ["colors"]), c = MosaicNote(text: "Travel")

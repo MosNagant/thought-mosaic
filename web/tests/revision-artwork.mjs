@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const context=await browser.newContext({viewport:{width:402,height:874}}),page=await context.newPage(),errors=[];
+page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
+const button=name=>page.getByRole('button',{name,exact:true}),tab=name=>page.getByRole('navigation').getByRole('button',{name,exact:true});
+const output=process.env.MOSAIC_SCREENSHOTS||'artifacts/high-fidelity-revision-20261204/web';await mkdir(output,{recursive:true});
+const archive=()=>page.evaluate(async()=>{const a=await(await import('./model.js')).readArchive();return{notes:a.notes.map(n=>({id:n.id,text:n.text})),boards:a.boards};});
+async function shot(name){await page.locator('#new-board-form').waitFor();await page.locator('#toast.visible').waitFor({state:'hidden'});await page.evaluate(()=>document.fonts.ready);await page.locator('.board-create-art img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await page.screenshot({path:`${output}/${name}.png`});}
+try{
+ await page.goto(process.env.MOSAIC_URL||'http://127.0.0.1:4187/');await button('Add record').waitFor();await tab('Boards').click();await button('New board').click();await shot('01-name-board-402');
+ const geometry=await page.locator('.board-create-art img').evaluateAll(imgs=>imgs.map(i=>({file:i.src.split('/').pop(),natural:[i.naturalWidth,i.naturalHeight],layout:[i.offsetWidth,i.offsetHeight],loaded:i.complete&&i.naturalWidth>0})));
+ assert.equal(geometry.length,5);assert.ok(geometry.every(i=>i.loaded));for(const i of geometry)assert.deepEqual(i.layout,i.natural);assert.equal(geometry.some(i=>i.file.includes('imgPaperAndPhotoComposition')),false);
+ const before=await archive();await page.getByLabel('Board name',{exact:true}).fill('Revision draft');await page.getByLabel('Description',{exact:true}).fill('Keep the original board workflow.');
+ await button('Add link').click();await page.getByLabel('Link',{exact:true}).fill('https://example.com/cancelled');await button('Cancel').click();assert.equal(await page.getByLabel('Board name',{exact:true}).inputValue(),'Revision draft');
+ await button('Add link').click();await page.getByLabel('Link',{exact:true}).fill('https://example.com/staged');await button('Add link').click();assert.deepEqual(await archive(),before);await button('Back').click();assert.deepEqual(await archive(),before);
+ await button('New board').click();await page.getByLabel('Board name',{exact:true}).fill('Revision saved');await button('Add post').click();await page.locator('[data-create-post]').first().click();await button('Add selected post').click();await button('Add link').click();await page.getByLabel('Link',{exact:true}).fill('https://example.com/saved');await button('Add link').click();assert.deepEqual(await archive(),before);await button('Save board').click();await button('Add post').waitFor();
+ const after=await archive(),saved=after.boards.find(b=>b.title==='Revision saved');assert.equal(saved.cards.length,2);assert.equal(after.notes.length,before.notes.length+1);await page.reload();await tab('Boards').click();await button('Revision saved').click();await button('Add post').waitFor();
+ await button('Back').click();await page.setViewportSize({width:360,height:480});await button('New board').click();await page.getByLabel('Board name',{exact:true}).fill('Compact revision');await shot('02-name-board-compact');assert.equal(await page.locator('.new-board-page').evaluate(e=>getComputedStyle(e).overflowY),'auto');assert.equal(await page.locator('.new-board-page').evaluate(e=>getComputedStyle(e).overflowX),'hidden');await button('Save board').click();await button('Add post').waitFor();
+ assert.deepEqual(errors,[]);await writeFile(`${output}/geometry.json`,JSON.stringify(geometry,null,2));console.log('PASS: 5 original artwork layers load at source size; no old placeholder; board draft inputs, link cancel/staging, cancel atomicity, selected records + link Save, reload persistence, compact scrolling, no HTTP/JS errors');
+}catch(e){await page.screenshot({path:`${output}/failure.png`});throw e;}finally{await context.close();await browser.close();}
